@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Jellyfin.Plugin.Jellybris.Models;
 using Jellyfin.Plugin.Jellybris.Services;
+using Jellyfin.Plugin.Jellybris.Validation;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Library;
 using Microsoft.AspNetCore.Authorization;
@@ -61,7 +62,7 @@ public sealed class AnnotationsController : ControllerBase
 
         if (!TryParseItemId(itemId, out var itemGuid))
         {
-            return BadRequest("itemId is required and must be a valid GUID.");
+            return BadRequestError("itemId is required and must be a valid GUID.");
         }
 
         if (!CanAccessItem(userId, itemGuid))
@@ -69,8 +70,11 @@ public sealed class AnnotationsController : ControllerBase
             return Forbid();
         }
 
-        var records = await _store.ListAsync(userId, itemId!.Trim(), includeDeleted, cancellationToken)
-            .ConfigureAwait(false);
+        var records = await _store.ListAsync(
+            userId,
+            AnnotationValidator.NormalizeGuid(itemId!),
+            includeDeleted,
+            cancellationToken).ConfigureAwait(false);
         return Ok(records.Select(AnnotationDto.FromRecord).ToList());
     }
 
@@ -90,10 +94,10 @@ public sealed class AnnotationsController : ControllerBase
             return Unauthorized();
         }
 
-        var validationError = ValidateRequest(request);
+        var validationError = AnnotationValidator.ValidateUpsertRequest(request);
         if (validationError is not null)
         {
-            return validationError;
+            return BadRequestError(validationError);
         }
 
         if (!CanAccessItem(userId, Guid.Parse(request!.ItemId.Trim())))
@@ -124,31 +128,36 @@ public sealed class AnnotationsController : ControllerBase
             return Unauthorized();
         }
 
-        if (string.IsNullOrWhiteSpace(id))
+        if (!AnnotationValidator.IsValidGuid(id))
         {
-            return BadRequest("id is required.");
+            return BadRequestError("id is required and must be a valid UUID.");
         }
 
-        var validationError = ValidateRequest(request);
+        var validationError = AnnotationValidator.ValidateUpsertRequest(request);
         if (validationError is not null)
         {
-            return validationError;
+            return BadRequestError(validationError);
         }
 
-        if (!string.Equals(id.Trim(), request!.Id.Trim(), StringComparison.OrdinalIgnoreCase))
+        var routeId = AnnotationValidator.NormalizeGuid(id);
+        var requestId = AnnotationValidator.NormalizeGuid(request!.Id);
+        if (!string.Equals(routeId, requestId, StringComparison.Ordinal))
         {
-            return BadRequest("Route id and body id must match.");
+            return BadRequestError("Route id and body id must match.");
         }
 
-        var existing = await _store.GetByIdAsync(userId, id.Trim(), cancellationToken).ConfigureAwait(false);
+        var existing = await _store.GetByIdAsync(userId, routeId, cancellationToken).ConfigureAwait(false);
         if (existing is null)
         {
-            return NotFound();
+            return NotFoundError();
         }
 
-        if (!string.Equals(existing.ItemId, request.ItemId.Trim(), StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(
+                existing.ItemId,
+                AnnotationValidator.NormalizeGuid(request.ItemId),
+                StringComparison.OrdinalIgnoreCase))
         {
-            return BadRequest("itemId cannot be changed on an existing annotation.");
+            return BadRequestError("itemId cannot be changed on an existing annotation.");
         }
 
         if (!TryParseItemId(existing.ItemId, out var itemGuid) || !CanAccessItem(userId, itemGuid))
@@ -158,7 +167,7 @@ public sealed class AnnotationsController : ControllerBase
 
         var record = ToRecord(userId, request) with
         {
-            Id = id.Trim(),
+            Id = routeId,
             ItemId = existing.ItemId,
             CreatedAt = existing.CreatedAt
         };
@@ -182,15 +191,16 @@ public sealed class AnnotationsController : ControllerBase
             return Unauthorized();
         }
 
-        if (string.IsNullOrWhiteSpace(id))
+        if (!AnnotationValidator.IsValidGuid(id))
         {
-            return BadRequest("id is required.");
+            return BadRequestError("id is required and must be a valid UUID.");
         }
 
-        var existing = await _store.GetByIdAsync(userId, id.Trim(), cancellationToken).ConfigureAwait(false);
+        var normalizedId = AnnotationValidator.NormalizeGuid(id);
+        var existing = await _store.GetByIdAsync(userId, normalizedId, cancellationToken).ConfigureAwait(false);
         if (existing is null)
         {
-            return NotFound();
+            return NotFoundError();
         }
 
         if (!TryParseItemId(existing.ItemId, out var itemGuid) || !CanAccessItem(userId, itemGuid))
@@ -198,8 +208,8 @@ public sealed class AnnotationsController : ControllerBase
             return Forbid();
         }
 
-        var deleted = await _store.SoftDeleteAsync(userId, id.Trim(), cancellationToken).ConfigureAwait(false);
-        return deleted is null ? NotFound() : Ok(AnnotationDto.FromRecord(deleted));
+        var deleted = await _store.SoftDeleteAsync(userId, normalizedId, cancellationToken).ConfigureAwait(false);
+        return deleted is null ? NotFoundError() : Ok(AnnotationDto.FromRecord(deleted));
     }
 
     /// <summary>
@@ -219,48 +229,40 @@ public sealed class AnnotationsController : ControllerBase
             return Unauthorized();
         }
 
-        if (request is null)
+        var validationError = AnnotationValidator.ValidateSyncRequest(request);
+        if (validationError is not null)
         {
-            return BadRequest("Request body is required.");
+            return BadRequestError(validationError);
         }
 
         string? filterItemId = null;
-        if (request.ItemId is not null)
+        if (request!.ItemId is not null)
         {
             if (!TryParseItemId(request.ItemId, out var filterItemGuid) || !CanAccessItem(userId, filterItemGuid))
             {
                 return Forbid();
             }
 
-            filterItemId = request.ItemId.Trim();
+            filterItemId = AnnotationValidator.NormalizeGuid(request.ItemId);
         }
 
         var accessCache = new Dictionary<Guid, bool>();
-        var records = new List<AnnotationRecord>(request.Changes?.Count ?? 0);
-        if (request.Changes is not null)
+        var records = new List<AnnotationRecord>(request.Changes.Count);
+        foreach (var change in request.Changes)
         {
-            foreach (var change in request.Changes)
+            var itemGuid = Guid.Parse(change.ItemId.Trim());
+            if (!accessCache.TryGetValue(itemGuid, out var canAccess))
             {
-                var validationError = ValidateRequest(change);
-                if (validationError is not null)
-                {
-                    return validationError;
-                }
-
-                var itemGuid = Guid.Parse(change!.ItemId.Trim());
-                if (!accessCache.TryGetValue(itemGuid, out var canAccess))
-                {
-                    canAccess = CanAccessItem(userId, itemGuid);
-                    accessCache[itemGuid] = canAccess;
-                }
-
-                if (!canAccess)
-                {
-                    return Forbid();
-                }
-
-                records.Add(ToRecord(userId, change));
+                canAccess = CanAccessItem(userId, itemGuid);
+                accessCache[itemGuid] = canAccess;
             }
+
+            if (!canAccess)
+            {
+                return Forbid();
+            }
+
+            records.Add(ToRecord(userId, change));
         }
 
         if (records.Count > 0)
@@ -285,49 +287,14 @@ public sealed class AnnotationsController : ControllerBase
         });
     }
 
-    private static ActionResult? ValidateRequest(AnnotationUpsertRequest? request)
-    {
-        if (request is null)
-        {
-            return new BadRequestObjectResult("Request body is required.");
-        }
-
-        if (string.IsNullOrWhiteSpace(request.Id))
-        {
-            return new BadRequestObjectResult("id is required.");
-        }
-
-        if (!TryParseItemId(request.ItemId, out _))
-        {
-            return new BadRequestObjectResult("itemId is required and must be a valid GUID.");
-        }
-
-        if (string.IsNullOrWhiteSpace(request.Format))
-        {
-            return new BadRequestObjectResult("format is required.");
-        }
-
-        if (request.Page < 0)
-        {
-            return new BadRequestObjectResult("page must be zero or greater.");
-        }
-
-        if (!Enum.IsDefined(request.Kind))
-        {
-            return new BadRequestObjectResult("kind is not supported.");
-        }
-
-        return null;
-    }
-
     private static bool TryParseItemId(string? itemId, out Guid itemGuid) =>
         Guid.TryParse(itemId?.Trim(), out itemGuid) && itemGuid != Guid.Empty;
 
     private static AnnotationRecord ToRecord(Guid userId, AnnotationUpsertRequest request) => new()
     {
-        Id = request.Id.Trim(),
+        Id = AnnotationValidator.NormalizeGuid(request.Id),
         UserId = userId,
-        ItemId = request.ItemId.Trim(),
+        ItemId = AnnotationValidator.NormalizeGuid(request.ItemId),
         Kind = request.Kind,
         Format = request.Format.Trim(),
         CfiStart = request.CfiStart ?? string.Empty,
@@ -340,6 +307,20 @@ public sealed class AnnotationsController : ControllerBase
         CreatedAt = request.CreatedAt ?? default,
         DeletedAt = request.DeletedAt
     };
+
+    private BadRequestObjectResult BadRequestError(string message) =>
+        BadRequest(new ApiErrorResponse
+        {
+            Code = "validation_error",
+            Message = message
+        });
+
+    private NotFoundObjectResult NotFoundError() =>
+        NotFound(new ApiErrorResponse
+        {
+            Code = "not_found",
+            Message = "Annotation not found."
+        });
 
     private bool TryGetAuthenticatedUserId(out Guid userId)
     {

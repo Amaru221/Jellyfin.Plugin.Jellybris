@@ -22,6 +22,15 @@ public sealed class AnnotationsControllerTests
     private static readonly Guid AllowedItem1 = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
     private static readonly Guid AllowedItem2 = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
     private static readonly Guid ForbiddenItem = Guid.Parse("cccccccc-cccc-cccc-cccc-cccccccccccc");
+    private const string IdA1 = "00000000-0000-0000-0000-000000000001";
+    private const string IdA2 = "00000000-0000-0000-0000-000000000002";
+    private const string IdB1 = "00000000-0000-0000-0000-000000000003";
+    private const string IdValid = "00000000-0000-0000-0000-000000000004";
+    private const string IdForbidden = "00000000-0000-0000-0000-000000000005";
+    private const string IdUnknown = "00000000-0000-0000-0000-000000000006";
+    private const string IdMissing = "00000000-0000-0000-0000-000000000007";
+    private const string IdDifferent = "00000000-0000-0000-0000-000000000008";
+    private const string IdSync1 = "00000000-0000-0000-0000-000000000009";
 
     [Fact]
     public void Controller_HasApiControllerAuthorizeAndExpectedRoutes()
@@ -46,23 +55,23 @@ public sealed class AnnotationsControllerTests
     public async Task List_ReturnsOnlyCurrentUsersNonDeletedAnnotations()
     {
         using var fixture = new ControllerFixture();
-        await fixture.Store.UpsertAsync(NewRecord("a1", UserA, AllowedItem1, "mine"));
+        await fixture.Store.UpsertAsync(NewRecord(IdA1, UserA, AllowedItem1, "mine"));
         fixture.Clock.Advance(TimeSpan.FromSeconds(1));
-        await fixture.Store.UpsertAsync(NewRecord("a2", UserA, AllowedItem1, "deleted"));
-        await fixture.Store.SoftDeleteAsync(UserA, "a2");
-        await fixture.Store.UpsertAsync(NewRecord("b1", UserB, AllowedItem1, "theirs"));
+        await fixture.Store.UpsertAsync(NewRecord(IdA2, UserA, AllowedItem1, "deleted"));
+        await fixture.Store.SoftDeleteAsync(UserA, IdA2);
+        await fixture.Store.UpsertAsync(NewRecord(IdB1, UserB, AllowedItem1, "theirs"));
 
         var controller = fixture.CreateController(UserA);
         var result = await controller.List(AllowedItem1.ToString("D"));
 
         var list = AssertOkList(result);
         var annotation = Assert.Single(list);
-        Assert.Equal("a1", annotation.Id);
+        Assert.Equal(IdA1, annotation.Id);
         Assert.Equal(UserA, annotation.UserId);
 
         var withDeleted = AssertOkList(await controller.List(AllowedItem1.ToString("D"), includeDeleted: true));
         Assert.Equal(2, withDeleted.Count);
-        Assert.Contains(withDeleted, a => a.Id == "a2" && a.DeletedAt is not null);
+        Assert.Contains(withDeleted, a => a.Id == IdA2 && a.DeletedAt is not null);
     }
 
     [Fact]
@@ -85,14 +94,14 @@ public sealed class AnnotationsControllerTests
     {
         using var fixture = new ControllerFixture();
         var controller = fixture.CreateController(UserA);
-        var request = NewRequest("a1", AllowedItem1, "first note");
+        var request = NewRequest(IdA1, AllowedItem1, "first note");
 
         var created = AssertOk(await controller.Upsert(request));
         Assert.Equal(UserA, created.UserId);
         Assert.Equal(1, created.Revision);
         Assert.Equal("first note", created.Note);
-        Assert.NotNull(await fixture.Store.GetByIdAsync(UserA, "a1"));
-        Assert.Null(await fixture.Store.GetByIdAsync(UserB, "a1"));
+        Assert.NotNull(await fixture.Store.GetByIdAsync(UserA, IdA1));
+        Assert.Null(await fixture.Store.GetByIdAsync(UserB, IdA1));
         Assert.Equal(created.CreatedAt, created.UpdatedAt);
 
         fixture.Clock.Advance(TimeSpan.FromMinutes(1));
@@ -115,14 +124,14 @@ public sealed class AnnotationsControllerTests
         await AssertFailure<BadRequestObjectResult, AnnotationDto>(
             controller.Upsert(NewRequest("", AllowedItem1, "no id")));
         await AssertFailure<BadRequestObjectResult, AnnotationDto>(
-            controller.Upsert(NewRequest("a1", AllowedItem1, "bad item") with { ItemId = "invalid" }));
+            controller.Upsert(NewRequest(IdA1, AllowedItem1, "bad item") with { ItemId = "invalid" }));
         await AssertFailure<BadRequestObjectResult, AnnotationDto>(
-            controller.Upsert(NewRequest("a1", AllowedItem1, "bad format") with { Format = "" }));
+            controller.Upsert(NewRequest(IdA1, AllowedItem1, "bad format") with { Format = "" }));
         await AssertFailure<BadRequestObjectResult, AnnotationDto>(
-            controller.Upsert(NewRequest("a1", AllowedItem1, "bad page") with { Page = -1 }));
+            controller.Upsert(NewRequest(IdA1, AllowedItem1, "bad page") with { Page = -1 }));
         await AssertFailure<ForbidResult, AnnotationDto>(
-            controller.Upsert(NewRequest("a1", ForbiddenItem, "denied")));
-        Assert.Null(await fixture.Store.GetByIdAsync(UserA, "a1"));
+            controller.Upsert(NewRequest(IdA1, ForbiddenItem, "denied")));
+        Assert.Null(await fixture.Store.GetByIdAsync(UserA, IdA1));
     }
 
     [Fact]
@@ -130,21 +139,21 @@ public sealed class AnnotationsControllerTests
     {
         using var fixture = new ControllerFixture();
         var owner = fixture.CreateController(UserA);
-        var created = AssertOk(await owner.Upsert(NewRequest("a1", AllowedItem1, "original")));
+        var created = AssertOk(await owner.Upsert(NewRequest(IdA1, AllowedItem1, "original")));
         fixture.Clock.Advance(TimeSpan.FromMinutes(1));
 
         var otherUser = fixture.CreateController(UserB);
-        await AssertFailure<NotFoundResult, AnnotationDto>(
-            otherUser.Update("a1", NewRequest("a1", AllowedItem1, "hijack")));
+        await AssertFailure<NotFoundObjectResult, AnnotationDto>(
+            otherUser.Update(IdA1, NewRequest(IdA1, AllowedItem1, "hijack")));
 
         await AssertFailure<BadRequestObjectResult, AnnotationDto>(
-            owner.Update("a1", NewRequest("different", AllowedItem1, "mismatch")));
+            owner.Update(IdA1, NewRequest(IdDifferent, AllowedItem1, "mismatch")));
         await AssertFailure<BadRequestObjectResult, AnnotationDto>(
-            owner.Update("a1", NewRequest("a1", AllowedItem2, "move item")));
-        await AssertFailure<NotFoundResult, AnnotationDto>(
-            owner.Update("missing", NewRequest("missing", AllowedItem1, "missing")));
+            owner.Update(IdA1, NewRequest(IdA1, AllowedItem2, "move item")));
+        await AssertFailure<NotFoundObjectResult, AnnotationDto>(
+            owner.Update(IdMissing, NewRequest(IdMissing, AllowedItem1, IdMissing)));
 
-        var updated = AssertOk(await owner.Update("a1", NewRequest("a1", AllowedItem1, "edited")));
+        var updated = AssertOk(await owner.Update(IdA1, NewRequest(IdA1, AllowedItem1, "edited")));
         Assert.Equal(2, updated.Revision);
         Assert.Equal("edited", updated.Note);
         Assert.Equal(AllowedItem1.ToString("D"), updated.ItemId);
@@ -157,19 +166,19 @@ public sealed class AnnotationsControllerTests
     {
         using var fixture = new ControllerFixture();
         var owner = fixture.CreateController(UserA);
-        await owner.Upsert(NewRequest("a1", AllowedItem1, "to delete"));
+        await owner.Upsert(NewRequest(IdA1, AllowedItem1, "to delete"));
 
         var otherUser = fixture.CreateController(UserB);
-        await AssertFailure<NotFoundResult, AnnotationDto>(otherUser.Delete("a1"));
+        await AssertFailure<NotFoundObjectResult, AnnotationDto>(otherUser.Delete(IdA1));
 
         fixture.Clock.Advance(TimeSpan.FromMinutes(1));
-        var deleted = AssertOk(await owner.Delete("a1"));
+        var deleted = AssertOk(await owner.Delete(IdA1));
         Assert.Equal(2, deleted.Revision);
         Assert.NotNull(deleted.DeletedAt);
         Assert.Equal(fixture.Clock.UtcNow, deleted.DeletedAt);
         Assert.Empty(AssertOkList(await owner.List(AllowedItem1.ToString("D"))));
 
-        await AssertFailure<NotFoundResult, AnnotationDto>(owner.Delete("unknown"));
+        await AssertFailure<NotFoundObjectResult, AnnotationDto>(owner.Delete(IdUnknown));
     }
 
     [Fact]
@@ -177,7 +186,7 @@ public sealed class AnnotationsControllerTests
     {
         using var fixture = new ControllerFixture();
         var controller = fixture.CreateController(UserA);
-        var existing = AssertOk(await controller.Upsert(NewRequest("a1", AllowedItem1, "original")));
+        var existing = AssertOk(await controller.Upsert(NewRequest(IdA1, AllowedItem1, "original")));
         var since = existing.UpdatedAt;
         fixture.Clock.Advance(TimeSpan.FromMinutes(1));
 
@@ -186,15 +195,15 @@ public sealed class AnnotationsControllerTests
             Since = since,
             Changes = new[]
             {
-                NewRequest("a2", AllowedItem2, "new"),
-                NewRequest("a1", AllowedItem1, "deleted") with { DeletedAt = fixture.Clock.UtcNow }
+                NewRequest(IdA2, AllowedItem2, "new"),
+                NewRequest(IdA1, AllowedItem1, "deleted") with { DeletedAt = fixture.Clock.UtcNow }
             }
         }));
 
         Assert.Equal(2, response.Applied);
         Assert.Equal(2, response.Annotations.Count);
-        Assert.Contains(response.Annotations, a => a.Id == "a2" && a.Note == "new" && a.Revision == 1);
-        var tombstone = response.Annotations.Single(a => a.Id == "a1");
+        Assert.Contains(response.Annotations, a => a.Id == IdA2 && a.Note == "new" && a.Revision == 1);
+        var tombstone = response.Annotations.Single(a => a.Id == IdA1);
         Assert.Equal(2, tombstone.Revision);
         Assert.NotNull(tombstone.DeletedAt);
 
@@ -204,7 +213,7 @@ public sealed class AnnotationsControllerTests
             ItemId = AllowedItem2.ToString("D")
         }));
         Assert.Equal(0, filtered.Applied);
-        Assert.Equal("a2", Assert.Single(filtered.Annotations).Id);
+        Assert.Equal(IdA2, Assert.Single(filtered.Annotations).Id);
     }
 
     [Fact]
@@ -217,11 +226,11 @@ public sealed class AnnotationsControllerTests
         {
             Changes = new[]
             {
-                NewRequest("valid", AllowedItem1, "would be saved"),
-                NewRequest("forbidden", ForbiddenItem, "denied")
+                NewRequest(IdValid, AllowedItem1, "would be saved"),
+                NewRequest(IdForbidden, ForbiddenItem, "denied")
             }
         }));
-        Assert.Null(await fixture.Store.GetByIdAsync(UserA, "valid"));
+        Assert.Null(await fixture.Store.GetByIdAsync(UserA, IdValid));
 
         await AssertFailure<BadRequestObjectResult, SyncResponse>(controller.Sync(new SyncRequest
         {
@@ -238,7 +247,7 @@ public sealed class AnnotationsControllerTests
     {
         var dto = new AnnotationDto
         {
-            Id = "a1",
+            Id = IdA1,
             UserId = UserA,
             ItemId = AllowedItem1.ToString("D"),
             Kind = AnnotationKind.Bookmark,
@@ -258,7 +267,7 @@ public sealed class AnnotationsControllerTests
         var request = JsonSerializer.Deserialize<AnnotationUpsertRequest>(
             """
             {
-              "id": "x1",
+              "id": "00000000-0000-0000-0000-000000000099",
               "itemId": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
               "kind": "note",
               "format": "epub",
@@ -370,4 +379,3 @@ public sealed class AnnotationsControllerTests
         }
     }
 }
-

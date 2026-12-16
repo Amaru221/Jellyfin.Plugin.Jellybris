@@ -128,15 +128,58 @@ Base: `/Jellybris/Annotations`
 }
 ```
 
+## Validación, límites y normalización (E4-T5)
+
+La validación está centralizada en
+`Jellyfin.Plugin.Jellybris/Validation/AnnotationValidator.cs`:
+
+| Campo | Regla |
+| --- | --- |
+| `id` | UUID válido y no vacío; se normaliza a minúsculas en la respuesta y en la BD. |
+| `itemId` | GUID válido y no vacío; se normaliza a minúsculas. |
+| `kind` | Solo `highlight`, `note` o `bookmark`. |
+| `format` | Obligatorio, máximo 32 caracteres; letras ASCII, dígitos, `-`, `_` o `.`. |
+| `page` | Entero entre `0` y `1 000 000`. |
+| `cfiStart` / `cfiEnd` | Máximo 512 caracteres cada uno; sin caracteres de control. |
+| `selectedText` | Máximo 10 000 caracteres; se permiten `\n`, `\r` y `\t`, no otros caracteres de control. |
+| `note` | Máximo 10 000 caracteres; se permiten `\n`, `\r` y `\t`, no otros caracteres de control. |
+| `rects` | Opcional; grupos de 4 valores (`left, top, right, bottom`), máximo 4000 valores; cada valor finito y entre `0` y `1`. |
+| `Sync.changes` | Máximo 500 cambios por lote; cada cambio cumple las reglas anteriores. |
+| `Sync.itemId` | Si se indica, GUID válido. |
+
+- `userId` no forma parte del contrato de entrada: si el cliente envía un campo
+  `userId` extra, se ignora y siempre prevalece el usuario autenticado.
+- Un lote `Sync` con cualquier cambio inválido o inaccesible se rechaza completo
+  sin aplicar escrituras parciales.
+
 ## Códigos de error
 
-| Código | Situación |
-| --- | --- |
-| `400` | Falta `itemId`, no es un GUID válido, falta `id`/`format`, `page` negativo, `kind` no soportado, cuerpo inválido o `PUT` con `id`/`itemId` incoherente. |
-| `401` | Sin identidad autenticada o claim de usuario válido. |
-| `403` | El `itemId` no existe o el usuario autenticado no tiene acceso a él. |
-| `404` | La anotación no existe para el usuario autenticado (aislamiento entre usuarios incluido). |
-| `200` | Operación correcta. |
+Para errores con cuerpo (`400` de validación y `404`) se devuelve un JSON
+estructurado `ApiErrorResponse`:
 
-Las políticas de límites de tamaño de notas/texto, validación exhaustiva de
-DTOs y pruebas de integración/seguridad adicionales se completan en **E4-T5**.
+```json
+{
+  "code": "validation_error",
+  "message": "id is required and must be a valid UUID."
+}
+```
+
+```json
+{
+  "code": "not_found",
+  "message": "Annotation not found."
+}
+```
+
+| Código | `code` | Situación |
+| --- | --- | --- |
+| `400` | `validation_error` | Cuerpo inválido, falta `itemId`, no es GUID/UUID válido, límites superados, `page` fuera de rango, `kind` no soportado, `PUT` con `id`/`itemId` incoherente o lote `Sync` inválido. |
+| `401` | — | Sin identidad autenticada o claim de usuario válido. |
+| `403` | — | El `itemId` no existe o el usuario autenticado no tiene acceso a él. |
+| `404` | `not_found` | La anotación no existe para el usuario autenticado (aislamiento entre usuarios incluido). |
+| `200` | — | Operación correcta. |
+
+Las pruebas unitarias de validación están en `AnnotationValidatorTests` y las
+pruebas de integración/aislamiento en `AnnotationsIntegrationTests` (store
+SQLite real, dos usuarios, reapertura de BD, acceso por `itemId` y errores
+estructurados).

@@ -29,15 +29,18 @@
 │   ├── PluginServiceRegistrator.cs              # IPluginServiceRegistrator (DI)
 │   ├── Configuration/PluginConfiguration.cs
 │   ├── Controllers/AnnotationsController.cs     # REST /Jellybris/Annotations (E4-T3)
-│   ├── Models/                                  # AnnotationRecord, DTOs y enum kind
+│   ├── Models/                                  # AnnotationRecord, DTOs, ApiErrorResponse y enum kind
 │   ├── Services/IAnnotationStore.cs
 │   ├── Services/SqliteAnnotationStore.cs        # SQLite, migraciones y backups (E4-T4)
 │   ├── Services/PluginInfoService.cs
+│   ├── Validation/AnnotationValidator.cs        # Límites y validación de DTOs (E4-T5)
 │   ├── plugin.xml                               # manifiesto con rango de compatibilidad
 │   └── meta.json                                # metadatos de instalación Jellyfin
 └── Jellyfin.Plugin.Jellybris.Tests/
     ├── Jellyfin.Plugin.Jellybris.Tests.csproj
     ├── AnnotationsControllerTests.cs
+    ├── AnnotationsIntegrationTests.cs
+    ├── AnnotationValidatorTests.cs
     ├── SqliteAnnotationStoreTests.cs
     ├── TestSupport.cs
     ├── PluginTests.cs
@@ -71,6 +74,10 @@
 - **API REST:** controlador autenticado `/Jellybris/Annotations` con `UserId`
   tomado del token, validación de acceso al `itemId`, aislamiento por usuario,
   tombstones y sincronización incremental. Ver `docs/plugin-api.md`.
+- **Validación y errores:** `AnnotationValidator` centraliza los límites de
+  tamaño/formato, la validación de UUIDs, rects y lotes `Sync`; los errores
+  400/404 devuelven `ApiErrorResponse` (`code` + `message`). Ver
+  `docs/plugin-api.md`.
 - **Manifiestos:** `plugin.xml` es el manifiesto de proyecto solicitado en
   E4-T2 y `meta.json` se incluye para que Jellyfin identifique el plugin al
   instalarlo. Los tests comprueban que ambos coinciden con la identidad y
@@ -95,7 +102,8 @@ del manifiesto de repositorio corresponden a **E4-T11**.
 
 ## Siguientes pasos
 
-- **E4-T5:** límites de tamaño, validación exhaustiva de DTOs, códigos HTTP y
-  pruebas de integración/seguridad del plugin.
 - **E4-T6:** `AnnotationApi` en Flutter (cliente Dio/Tentacle, DTOs y detección
-  de plugin ausente).
+  de plugin ausente) en el repositorio de la app Jellybris.
+- **E4-T11:** empaquetado ZIP/DLL instalable y documentación de instalación del
+  plugin.
+- **E4-T12:** validación extremo a extremo contra Jellyfin 12.4.

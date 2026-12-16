@@ -17,7 +17,7 @@ Plugin propio de Jellyfin para sincronizar las anotaciones de lectura
 | E4-T2 | Completada | Proyecto de plugin Jellyfin 12.x en .NET 10, `BasePlugin`, DI, `plugin.xml`/`meta.json` y tests. |
 | E4-T3 | Completada | Controlador REST autenticado `/Jellybris/Annotations` (`docs/plugin-api.md`). |
 | E4-T4 | Completada | Almacenamiento SQLite con migraciones, índices, backups e integridad (`docs/plugin-storage.md`). |
-| E4-T5 | Pendiente | Límites, validación exhaustiva, seguridad y pruebas de integración. |
+| E4-T5 | Completada | Límites y validación centralizada, errores estructurados y pruebas unitarias/de integración (`docs/plugin-api.md`). |
 | E4-T6..T12 | Pendiente | Cliente/sync en Flutter, empaquetado y validación E2E contra Jellyfin 12.4. |
 
 ## Estructura
