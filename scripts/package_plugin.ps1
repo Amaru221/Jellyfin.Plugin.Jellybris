@@ -15,7 +15,7 @@ $pluginXmlPath = Join-Path $projectDir 'plugin.xml'
 $outputDir = Join-Path $projectDir "bin\$Configuration\net10.0"
 $distDir = Join-Path $root 'dist'
 
-[xml]$pluginXml = Get-Content $pluginXmlPath -Raw
+[xml]$pluginXml = Get-Content $pluginXmlPath -Raw -Encoding UTF8
 $plugin = $pluginXml.Plugin
 $name = $plugin.Name
 $guid = $plugin.Guid
@@ -78,27 +78,27 @@ $zipFileName = Split-Path $zipPath -Leaf
 
 $md5 = (Get-FileHash -Path $zipPath -Algorithm MD5).Hash.ToLowerInvariant()
 $timestamp = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
-$manifest = @(
-    [ordered]@{
-        guid        = $guid
-        name        = $name
-        description = $description
-        overview    = 'Sincroniza las anotaciones de lectura de Jellybris (subrayados, notas y marcadores) entre dispositivos mediante Jellyfin.'
-        owner       = $owner
-        category    = $category
-        versions    = @(
-            [ordered]@{
-                version    = $version
-                changelog  = "Release $version del plugin Jellybris: API REST de anotaciones, almacenamiento SQLite, validación y empaquetado."
-                targetAbi  = $targetAbi
-                sourceUrl  = "https://github.com/Amaru221/Jellyfin.Plugin.Jellybris/releases/download/v$version/$zipFileName"
-                checksum   = $md5
-                timestamp  = $timestamp
-            }
-        )
-    }
-)
-$manifestJson = ($manifest | ConvertTo-Json -Depth 8) + "`n"
+$manifestItem = [ordered]@{
+    guid        = $guid
+    name        = $name
+    description = $description
+    overview    = 'Sincroniza las anotaciones de lectura de Jellybris (subrayados, notas y marcadores) entre dispositivos mediante Jellyfin.'
+    owner       = $owner
+    category    = $category
+    versions    = @(
+        [ordered]@{
+            version    = $version
+            changelog  = "Release $version del plugin Jellybris: API REST de anotaciones, almacenamiento SQLite, validacion y empaquetado."
+            targetAbi  = $targetAbi
+            sourceUrl  = "https://github.com/Amaru221/Jellyfin.Plugin.Jellybris/releases/download/v$version/$zipFileName"
+            checksum   = $md5
+            timestamp  = $timestamp
+        }
+    )
+}
+# PowerShell 5.1 unwraps a single-element array with ConvertTo-Json, so wrap
+# the object manually to keep manifest.json as a JSON array for Jellyfin.
+$manifestJson = "[`n" + ($manifestItem | ConvertTo-Json -Depth 8) + "`n]`n"
 [System.IO.File]::WriteAllText(
     (Join-Path $root 'manifest.json'),
     $manifestJson,
