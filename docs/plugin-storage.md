@@ -18,13 +18,14 @@ La base de datos se guarda en la carpeta de datos del plugin dentro del
 La ruta se resuelve mediante `SqliteAnnotationStore.GetDefaultDatabasePath` y
 se registra como singleton `SqliteAnnotationStore` en el contenedor DI de
 Jellyfin desde `PluginServiceRegistrator`; `IAnnotationStore`,
-`IReadingProgressStore` e `IClientDataBlobStore` resuelven esa misma instancia.
+`IReadingProgressStore`, `IClientDataBlobStore` e `IReadingSessionStore`
+resuelven esa misma instancia.
 
-## Esquema (versión 3)
+## Esquema (versión 4)
 
-La base de datos incluye tres tablas: `Annotations` (versión 1),
-`ReadingProgress` (versión 2, E6-T1/E6-T2) y `ClientDataBlobs` (versión 3,
-E6-T3).
+La base de datos incluye cuatro tablas: `Annotations` (versión 1),
+`ReadingProgress` (versión 2, E6-T1/E6-T2), `ClientDataBlobs` (versión 3,
+E6-T3) y `ReadingSessions` (versión 4, E6-T4).
 
 ### Tabla `Annotations`
 
@@ -108,10 +109,36 @@ La clave primaria compuesta `(UserId, ItemId)` garantiza aislamiento entre
 usuarios. La API, límites, prohibición de secretos y conflicto `409` se
 documentan en `docs/plugin-blobs.md`.
 
+### Tabla `ReadingSessions` (esquema versión 4)
+
+Sesiones de lectura por usuario y libro (E6-T4):
+
+| Columna | Tipo SQLite | Notas |
+| --- | --- | --- |
+| `Id` | `TEXT` | GUID de sesión generado por el servidor; parte de la clave primaria `(UserId, Id)`. |
+| `UserId` | `TEXT` | GUID del usuario propietario. |
+| `ItemId` | `TEXT` | GUID del elemento de biblioteca normalizado. |
+| `DeviceId` | `TEXT` | Dispositivo que inició la sesión (`''` si no se indicó). |
+| `StartedAt` | `TEXT` | ISO-8601 UTC (`O`) asignado por el servidor al hacer `start`. |
+| `LastActivityAt` | `TEXT` | ISO-8601 UTC (`O`); último `start`/`heartbeat`. |
+| `EndedAt` | `TEXT NULL` | ISO-8601 UTC (`O`) de cierre; `NULL` mientras está activa. En timeout coincide con `LastActivityAt`. |
+| `DurationSeconds` | `INTEGER` | Duración cerrada en segundos enteros; `0` mientras está activa. |
+| `Status` | `TEXT` | `active`, `ended` o `timed_out`. |
+
+Índices:
+
+- `IX_ReadingSessions_UserId_ItemId` sobre `(UserId, ItemId)`.
+- `IX_ReadingSessions_UserId_StartedAt` sobre `(UserId, StartedAt)`.
+- `IX_ReadingSessions_Status_LastActivityAt` sobre `(Status, LastActivityAt)`.
+
+La clave primaria compuesta `(UserId, Id)` garantiza aislamiento entre
+usuarios. La API, la tarea programada y el timeout configurable se documentan en
+`docs/plugin-sessions.md`.
+
 ## Migraciones
 
-- Versión actual: `CurrentSchemaVersion = 3` (v1: `Annotations`; v2:
-  `ReadingProgress`; v3: `ClientDataBlobs`).
+- Versión actual: `CurrentSchemaVersion = 4` (v1: `Annotations`; v2:
+  `ReadingProgress`; v3: `ClientDataBlobs`; v4: `ReadingSessions`).
 - La versión se guarda en `PRAGMA user_version`. Al arrancar, las migraciones
   pendientes se aplican en orden y conservan los datos existentes (una BD v1
   actualiza a v2 sin perder `Annotations`).
@@ -156,6 +183,20 @@ documentan en `docs/plugin-blobs.md`.
   `UpdatedAt` omitido usa el reloj del servidor.
 - `UpsertBlobBatchAsync`: versión por lotes de `UpsertBlobAsync` en una sola
   transacción SQLite y con el mismo reloj de servidor para todas las entradas.
+- `StartSessionAsync`: crea una sesión `active` con `Id` generado por el
+  servidor y `StartedAt = LastActivityAt = now`.
+- `GetSessionAsync`: lectura de `ReadingSessions` por `(UserId, Id)`.
+- `HeartbeatSessionAsync`: transacción atómica que actualiza `LastActivityAt`
+  solo si la sesión está `active`; devuelve `Updated`, `AlreadyClosed` (con el
+  registro actual) o `NotFound`.
+- `EndSessionAsync`: transacción atómica que cierra una sesión `active`
+  (`Status = ended`, `EndedAt = LastActivityAt = now`, `DurationSeconds =
+  floor(now - StartedAt)`); si ya estaba cerrada devuelve `AlreadyClosed` con el
+  registro existente (idempotente).
+- `CloseInactiveSessionsAsync(timeout)`: transacción atómica que cierra las
+  sesiones `active` con `LastActivityAt <= now - timeout` como `timed_out`,
+  fijando `EndedAt = LastActivityAt` y `DurationSeconds = floor(LastActivityAt -
+  StartedAt)`; devuelve cuántas cerró.
 
 ## Concurrencia y recuperación
 
@@ -188,3 +229,8 @@ v3, la migración v2→v3 conservando el progreso, el almacenamiento literal de
 JSON, la detección de conflictos por `updatedAt`, el aislamiento
 usuario/libro, el lote transaccional (`UpsertBlobBatchAsync`), la persistencia
 entre instancias y los backups.
+
+`Jellyfin.Plugin.Jellybris.Tests/ReadingSessionStoreTests.cs` cubre el esquema
+v4, la migración v3→v4 conservando blobs, el ciclo de vida de sesiones,
+duración, idempotencia, aislamiento, cierre por inactividad, persistencia y
+backups.

@@ -1,7 +1,9 @@
 using Jellyfin.Plugin.Jellybris;
 using Jellyfin.Plugin.Jellybris.Services;
+using Jellyfin.Plugin.Jellybris.Tasks;
 using MediaBrowser.Common.Configuration;
 using MediaBrowser.Controller;
+using MediaBrowser.Model.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using Xunit;
@@ -37,6 +39,7 @@ public sealed class PluginServiceRegistratorTests
         var paths = new Mock<IApplicationPaths>();
         paths.SetupGet(p => p.DataPath).Returns(dataPath);
         services.AddSingleton(paths.Object);
+        services.AddLogging();
 
         new PluginServiceRegistrator().RegisterServices(
             services,
@@ -48,6 +51,14 @@ public sealed class PluginServiceRegistratorTests
         Assert.Equal(ServiceLifetime.Singleton, progressDescriptor.Lifetime);
         var blobDescriptor = Assert.Single(services, d => d.ServiceType == typeof(IClientDataBlobStore));
         Assert.Equal(ServiceLifetime.Singleton, blobDescriptor.Lifetime);
+        var sessionDescriptor = Assert.Single(services, d => d.ServiceType == typeof(IReadingSessionStore));
+        Assert.Equal(ServiceLifetime.Singleton, sessionDescriptor.Lifetime);
+        var timeoutDescriptor = Assert.Single(
+            services,
+            d => d.ServiceType == typeof(ReadingSessionTimeoutProvider));
+        Assert.Equal(ServiceLifetime.Singleton, timeoutDescriptor.Lifetime);
+        var scheduledTaskDescriptor = Assert.Single(services, d => d.ServiceType == typeof(IScheduledTask));
+        Assert.Equal(ServiceLifetime.Singleton, scheduledTaskDescriptor.Lifetime);
 
         using var provider = services.BuildServiceProvider();
         var store = Assert.IsType<SqliteAnnotationStore>(provider.GetRequiredService<IAnnotationStore>());
@@ -55,8 +66,15 @@ public sealed class PluginServiceRegistratorTests
             provider.GetRequiredService<IReadingProgressStore>());
         var blobStore = Assert.IsType<SqliteAnnotationStore>(
             provider.GetRequiredService<IClientDataBlobStore>());
+        var sessionStore = Assert.IsType<SqliteAnnotationStore>(
+            provider.GetRequiredService<IReadingSessionStore>());
         Assert.Same(store, progressStore);
         Assert.Same(store, blobStore);
+        Assert.Same(store, sessionStore);
+        var task = Assert.IsType<CloseInactiveReadingSessionsTask>(
+            provider.GetRequiredService<IScheduledTask>());
+        Assert.Same(task, provider.GetRequiredService<CloseInactiveReadingSessionsTask>());
+        Assert.NotNull(provider.GetRequiredService<ReadingSessionTimeoutProvider>());
         Assert.Equal(
             Path.Combine(dataPath, "Jellybris", "annotations.db"),
             store.DatabasePath);

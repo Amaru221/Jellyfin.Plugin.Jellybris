@@ -9,14 +9,18 @@ namespace Jellyfin.Plugin.Jellybris.Services;
 /// SQLite-backed annotation store with versioned migrations, per-user isolation
 /// and online backups.
 /// </summary>
-public sealed class SqliteAnnotationStore : IAnnotationStore, IReadingProgressStore, IClientDataBlobStore
+public sealed class SqliteAnnotationStore :
+    IAnnotationStore,
+    IReadingProgressStore,
+    IClientDataBlobStore,
+    IReadingSessionStore
 {
     /// <summary>
     /// Current schema version stored in SQLite's <c>user_version</c> pragma.
     /// Version 1: Annotations; version 2: ReadingProgress; version 3:
-    /// ClientDataBlobs.
+    /// ClientDataBlobs; version 4: ReadingSessions.
     /// </summary>
-    public const int CurrentSchemaVersion = 3;
+    public const int CurrentSchemaVersion = 4;
 
     private const string SelectColumns = """
         Id, UserId, ItemId, Kind, Format, CfiStart, CfiEnd, Page,
@@ -31,6 +35,11 @@ public sealed class SqliteAnnotationStore : IAnnotationStore, IReadingProgressSt
 
     private const string BlobSelectColumns = """
         UserId, ItemId, Data, DeviceId, UpdatedAt, ServerUpdatedAt, Revision
+        """;
+
+    private const string SessionSelectColumns = """
+        Id, UserId, ItemId, DeviceId, StartedAt, LastActivityAt, EndedAt,
+        DurationSeconds, Status
         """;
 
     private static readonly string[] Migrations =
@@ -114,6 +123,29 @@ public sealed class SqliteAnnotationStore : IAnnotationStore, IReadingProgressSt
 
         CREATE INDEX IF NOT EXISTS IX_ClientDataBlobs_UpdatedAt
             ON ClientDataBlobs (UpdatedAt);
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS ReadingSessions (
+            Id TEXT NOT NULL,
+            UserId TEXT NOT NULL,
+            ItemId TEXT NOT NULL,
+            DeviceId TEXT NOT NULL DEFAULT '',
+            StartedAt TEXT NOT NULL,
+            LastActivityAt TEXT NOT NULL,
+            EndedAt TEXT NULL,
+            DurationSeconds INTEGER NOT NULL DEFAULT 0,
+            Status TEXT NOT NULL,
+            PRIMARY KEY (UserId, Id)
+        );
+
+        CREATE INDEX IF NOT EXISTS IX_ReadingSessions_UserId_ItemId
+            ON ReadingSessions (UserId, ItemId);
+
+        CREATE INDEX IF NOT EXISTS IX_ReadingSessions_UserId_StartedAt
+            ON ReadingSessions (UserId, StartedAt);
+
+        CREATE INDEX IF NOT EXISTS IX_ReadingSessions_Status_LastActivityAt
+            ON ReadingSessions (Status, LastActivityAt);
         """
     ];
 
@@ -650,6 +682,182 @@ public sealed class SqliteAnnotationStore : IAnnotationStore, IReadingProgressSt
     }
 
     /// <inheritdoc />
+    public async Task<ReadingSessionRecord> StartSessionAsync(
+        Guid userId,
+        string itemId,
+        string deviceId,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(itemId);
+        await InitializeAsync(cancellationToken).ConfigureAwait(false);
+
+        var now = EnsureUtc(_clock());
+        var session = new ReadingSessionRecord
+        {
+            Id = Guid.NewGuid(),
+            UserId = userId,
+            ItemId = itemId.Trim(),
+            DeviceId = deviceId ?? string.Empty,
+            StartedAt = now,
+            LastActivityAt = now,
+            EndedAt = null,
+            DurationSeconds = 0,
+            Status = ReadingSessionStatus.Active
+        };
+
+        await using var connection = await OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await InsertSessionAsync(connection, null, session, cancellationToken).ConfigureAwait(false);
+        return session;
+    }
+
+    /// <inheritdoc />
+    public async Task<ReadingSessionRecord?> GetSessionAsync(
+        Guid userId,
+        Guid sessionId,
+        CancellationToken cancellationToken = default)
+    {
+        await InitializeAsync(cancellationToken).ConfigureAwait(false);
+
+        await using var connection = await OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        return await GetSessionInternalAsync(connection, null, userId, sessionId, cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task<ReadingSessionUpdateResult> HeartbeatSessionAsync(
+        Guid userId,
+        Guid sessionId,
+        CancellationToken cancellationToken = default)
+    {
+        await InitializeAsync(cancellationToken).ConfigureAwait(false);
+
+        await using var connection = await OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        using var transaction = connection.BeginTransaction();
+        var existing = await GetSessionInternalAsync(
+            connection,
+            transaction,
+            userId,
+            sessionId,
+            cancellationToken).ConfigureAwait(false);
+        if (existing is null)
+        {
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+            return new ReadingSessionUpdateResult(null, ReadingSessionUpdateOutcome.NotFound);
+        }
+
+        if (existing.Status != ReadingSessionStatus.Active)
+        {
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+            return new ReadingSessionUpdateResult(existing, ReadingSessionUpdateOutcome.AlreadyClosed);
+        }
+
+        var saved = existing with
+        {
+            LastActivityAt = EnsureUtc(_clock())
+        };
+        await UpdateSessionAsync(connection, transaction, saved, cancellationToken).ConfigureAwait(false);
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return new ReadingSessionUpdateResult(saved, ReadingSessionUpdateOutcome.Updated);
+    }
+
+    /// <inheritdoc />
+    public async Task<ReadingSessionUpdateResult> EndSessionAsync(
+        Guid userId,
+        Guid sessionId,
+        CancellationToken cancellationToken = default)
+    {
+        await InitializeAsync(cancellationToken).ConfigureAwait(false);
+
+        await using var connection = await OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        using var transaction = connection.BeginTransaction();
+        var existing = await GetSessionInternalAsync(
+            connection,
+            transaction,
+            userId,
+            sessionId,
+            cancellationToken).ConfigureAwait(false);
+        if (existing is null)
+        {
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+            return new ReadingSessionUpdateResult(null, ReadingSessionUpdateOutcome.NotFound);
+        }
+
+        if (existing.Status != ReadingSessionStatus.Active)
+        {
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+            return new ReadingSessionUpdateResult(existing, ReadingSessionUpdateOutcome.AlreadyClosed);
+        }
+
+        var now = EnsureUtc(_clock());
+        var saved = existing with
+        {
+            LastActivityAt = now,
+            EndedAt = now,
+            DurationSeconds = ComputeDurationSeconds(existing.StartedAt, now),
+            Status = ReadingSessionStatus.Ended
+        };
+        await UpdateSessionAsync(connection, transaction, saved, cancellationToken).ConfigureAwait(false);
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return new ReadingSessionUpdateResult(saved, ReadingSessionUpdateOutcome.Updated);
+    }
+
+    /// <inheritdoc />
+    public async Task<int> CloseInactiveSessionsAsync(
+        TimeSpan inactivityTimeout,
+        CancellationToken cancellationToken = default)
+    {
+        if (inactivityTimeout <= TimeSpan.Zero)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(inactivityTimeout),
+                inactivityTimeout,
+                "Inactivity timeout must be positive.");
+        }
+
+        await InitializeAsync(cancellationToken).ConfigureAwait(false);
+
+        var cutoff = EnsureUtc(_clock()) - inactivityTimeout;
+        await using var connection = await OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        using var transaction = connection.BeginTransaction();
+
+        var expired = new List<ReadingSessionRecord>();
+        await using (var command = connection.CreateCommand())
+        {
+            command.Transaction = transaction;
+            command.CommandText = $"""
+                SELECT {SessionSelectColumns}
+                FROM ReadingSessions
+                WHERE Status = @Status AND LastActivityAt <= @Cutoff
+                ORDER BY LastActivityAt ASC, Id ASC;
+                """;
+            command.Parameters.AddWithValue("@Status", ToContractSessionStatus(ReadingSessionStatus.Active));
+            command.Parameters.AddWithValue("@Cutoff", FormatUtc(cutoff));
+
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                expired.Add(ReadSessionRecord(reader));
+            }
+        }
+
+        foreach (var session in expired)
+        {
+            var endedAt = session.LastActivityAt;
+            var closed = session with
+            {
+                EndedAt = endedAt,
+                DurationSeconds = ComputeDurationSeconds(session.StartedAt, endedAt),
+                Status = ReadingSessionStatus.TimedOut
+            };
+            await UpdateSessionAsync(connection, transaction, closed, cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return expired.Count;
+    }
+
+    /// <inheritdoc />
     public async Task CreateBackupAsync(string destinationPath, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(destinationPath);
@@ -1091,6 +1299,117 @@ public sealed class SqliteAnnotationStore : IAnnotationStore, IReadingProgressSt
         UpdatedAt = ParseUtc(reader.GetString(4)),
         ServerUpdatedAt = ParseUtc(reader.GetString(5)),
         Revision = reader.GetInt32(6)
+    };
+
+    private static async Task<ReadingSessionRecord?> GetSessionInternalAsync(
+        SqliteConnection connection,
+        SqliteTransaction? transaction,
+        Guid userId,
+        Guid sessionId,
+        CancellationToken cancellationToken)
+    {
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = $"""
+            SELECT {SessionSelectColumns}
+            FROM ReadingSessions
+            WHERE UserId = @UserId AND Id = @Id;
+            """;
+        command.Parameters.AddWithValue("@UserId", userId.ToString("D"));
+        command.Parameters.AddWithValue("@Id", sessionId.ToString("D"));
+
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        return await reader.ReadAsync(cancellationToken).ConfigureAwait(false)
+            ? ReadSessionRecord(reader)
+            : null;
+    }
+
+    private static async Task InsertSessionAsync(
+        SqliteConnection connection,
+        SqliteTransaction? transaction,
+        ReadingSessionRecord session,
+        CancellationToken cancellationToken)
+    {
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = """
+            INSERT INTO ReadingSessions (
+                Id, UserId, ItemId, DeviceId, StartedAt, LastActivityAt,
+                EndedAt, DurationSeconds, Status
+            ) VALUES (
+                @Id, @UserId, @ItemId, @DeviceId, @StartedAt, @LastActivityAt,
+                @EndedAt, @DurationSeconds, @Status
+            );
+            """;
+        BindSessionRecord(command, session);
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task UpdateSessionAsync(
+        SqliteConnection connection,
+        SqliteTransaction transaction,
+        ReadingSessionRecord session,
+        CancellationToken cancellationToken)
+    {
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = """
+            UPDATE ReadingSessions SET
+                LastActivityAt = @LastActivityAt,
+                EndedAt = @EndedAt,
+                DurationSeconds = @DurationSeconds,
+                Status = @Status
+            WHERE UserId = @UserId AND Id = @Id;
+            """;
+        BindSessionRecord(command, session);
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private static void BindSessionRecord(SqliteCommand command, ReadingSessionRecord session)
+    {
+        command.Parameters.AddWithValue("@Id", session.Id.ToString("D"));
+        command.Parameters.AddWithValue("@UserId", session.UserId.ToString("D"));
+        command.Parameters.AddWithValue("@ItemId", session.ItemId);
+        command.Parameters.AddWithValue("@DeviceId", session.DeviceId);
+        command.Parameters.AddWithValue("@StartedAt", FormatUtc(session.StartedAt));
+        command.Parameters.AddWithValue("@LastActivityAt", FormatUtc(session.LastActivityAt));
+        command.Parameters.AddWithValue(
+            "@EndedAt",
+            session.EndedAt is null ? DBNull.Value : FormatUtc(session.EndedAt.Value));
+        command.Parameters.AddWithValue("@DurationSeconds", session.DurationSeconds);
+        command.Parameters.AddWithValue("@Status", ToContractSessionStatus(session.Status));
+    }
+
+    private static ReadingSessionRecord ReadSessionRecord(SqliteDataReader reader) => new()
+    {
+        Id = Guid.Parse(reader.GetString(0)),
+        UserId = Guid.Parse(reader.GetString(1)),
+        ItemId = reader.GetString(2),
+        DeviceId = reader.GetString(3),
+        StartedAt = ParseUtc(reader.GetString(4)),
+        LastActivityAt = ParseUtc(reader.GetString(5)),
+        EndedAt = reader.IsDBNull(6) ? null : ParseUtc(reader.GetString(6)),
+        DurationSeconds = reader.GetInt64(7),
+        Status = ParseContractSessionStatus(reader.GetString(8))
+    };
+
+    private static long ComputeDurationSeconds(DateTime startedAt, DateTime endedAt) =>
+        (long)Math.Max(0d, (endedAt - startedAt).TotalSeconds);
+
+    private static string ToContractSessionStatus(ReadingSessionStatus status) => status switch
+    {
+        ReadingSessionStatus.Active => "active",
+        ReadingSessionStatus.Ended => "ended",
+        ReadingSessionStatus.TimedOut => "timed_out",
+        _ => throw new ArgumentOutOfRangeException(nameof(status), status, "Unsupported reading session status.")
+    };
+
+    private static ReadingSessionStatus ParseContractSessionStatus(string value) => value switch
+    {
+        "active" => ReadingSessionStatus.Active,
+        "ended" => ReadingSessionStatus.Ended,
+        "timed_out" => ReadingSessionStatus.TimedOut,
+        _ => throw new InvalidOperationException($"Unsupported reading session status '{value}'.")
     };
 
     private static string ToContractKind(AnnotationKind kind) => kind switch

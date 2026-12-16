@@ -1,7 +1,9 @@
 using Jellyfin.Plugin.Jellybris.Services;
+using Jellyfin.Plugin.Jellybris.Tasks;
 using MediaBrowser.Common.Configuration;
 using MediaBrowser.Controller;
 using MediaBrowser.Controller.Plugins;
+using MediaBrowser.Model.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Jellyfin.Plugin.Jellybris;
@@ -29,5 +31,11 @@ public sealed class PluginServiceRegistrator : IPluginServiceRegistrator
             provider.GetRequiredService<SqliteAnnotationStore>());
         serviceCollection.AddSingleton<IClientDataBlobStore>(provider =>
             provider.GetRequiredService<SqliteAnnotationStore>());
+        serviceCollection.AddSingleton<IReadingSessionStore>(provider =>
+            provider.GetRequiredService<SqliteAnnotationStore>());
+        serviceCollection.AddSingleton<ReadingSessionTimeoutProvider>();
+        serviceCollection.AddSingleton<CloseInactiveReadingSessionsTask>();
+        serviceCollection.AddSingleton<IScheduledTask>(provider =>
+            provider.GetRequiredService<CloseInactiveReadingSessionsTask>());
     }
 }

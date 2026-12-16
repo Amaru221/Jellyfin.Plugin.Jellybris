@@ -193,3 +193,9 @@ actualización masiva se documentan en `docs/plugin-progress.md` (`/Jellybris/Pr
 
 Los blobs JSON opacos por usuario/libro, su límite de tamaño y los conflictos
 por `updatedAt` se documentan en `docs/plugin-blobs.md` (`/Jellybris/Blobs`).
+
+## Sesiones de lectura (E6-T4)
+
+El ciclo de vida `start`/`heartbeat`/`end`, la tarea programada de cierre por
+inactividad y el timeout configurable se documentan en
+`docs/plugin-sessions.md` (`/Jellybris/Sessions`).
