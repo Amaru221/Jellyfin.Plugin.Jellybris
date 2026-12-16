@@ -50,7 +50,7 @@ https://raw.githubusercontent.com/Amaru221/Jellyfin.Plugin.Jellybris/main/manife
 
 3. Guardar y refrescar el catálogo de plugins.
 4. Buscar **`Jellybris`** en el buscador/catálogo de complementos. Debe
-   aparecer como **Jellybris** versión **`0.1.0.0`**, categoría **General**
+   aparecer como **Jellybris** versión **`0.1.0.1`**, categoría **General**
    (requiere **Jellyfin 12.x**).
 5. Instalar el plugin y reiniciar Jellyfin cuando lo solicite.
 
