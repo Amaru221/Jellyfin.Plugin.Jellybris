@@ -40,14 +40,23 @@ Plugin propio de Jellyfin para sincronizar las anotaciones de lectura
 
 ## Instalación en Jellyfin
 
-Añadir el repositorio de plugins:
+1. Abrir **Dashboard → Plugins → Repositories**.
+2. Añadir un repositorio con el nombre que prefieras (por ejemplo `Jellybris`)
+   y esta URL:
 
 ```text
 https://raw.githubusercontent.com/Amaru221/Jellyfin.Plugin.Jellybris/main/manifest.json
 ```
 
-o instalar manualmente el ZIP generado con `scripts/package_plugin.ps1`.
-Detalles en `docs/plugin-installation.md`.
+3. Guardar y refrescar el catálogo de plugins.
+4. Buscar **`Jellybris`** en el buscador/catálogo de complementos. Debe
+   aparecer como **Jellybris** versión **`0.1.0.0`**, categoría **General**
+   (requiere **Jellyfin 12.x**).
+5. Instalar el plugin y reiniciar Jellyfin cuando lo solicite.
+
+Si no aparece al instante, pulsa refrescar catálogo o reinicia Jellyfin.
+También puedes instalarlo manualmente desde el ZIP generado con
+`scripts/package_plugin.ps1`; detalles en `docs/plugin-installation.md`.
 
 ## Requisitos
 
