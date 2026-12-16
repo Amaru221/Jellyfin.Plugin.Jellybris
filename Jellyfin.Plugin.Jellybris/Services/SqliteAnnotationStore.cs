@@ -9,16 +9,23 @@ namespace Jellyfin.Plugin.Jellybris.Services;
 /// SQLite-backed annotation store with versioned migrations, per-user isolation
 /// and online backups.
 /// </summary>
-public sealed class SqliteAnnotationStore : IAnnotationStore
+public sealed class SqliteAnnotationStore : IAnnotationStore, IReadingProgressStore
 {
     /// <summary>
     /// Current schema version stored in SQLite's <c>user_version</c> pragma.
+    /// Version 1: Annotations; version 2: ReadingProgress.
     /// </summary>
-    public const int CurrentSchemaVersion = 1;
+    public const int CurrentSchemaVersion = 2;
 
     private const string SelectColumns = """
         Id, UserId, ItemId, Kind, Format, CfiStart, CfiEnd, Page,
         Rects, SelectedText, Note, Color, CreatedAt, UpdatedAt, DeletedAt, Revision
+        """;
+
+    private const string ProgressSelectColumns = """
+        UserId, ItemId, Percentage, Position, IsFinished, CurrentPage, TotalPages,
+        ChapterIndex, ChapterTitle, PageInChapter, TotalPagesInChapter, DeviceId,
+        LastReadAt, UpdatedAt, Revision
         """;
 
     private static readonly string[] Migrations =
@@ -52,6 +59,35 @@ public sealed class SqliteAnnotationStore : IAnnotationStore
 
         CREATE INDEX IF NOT EXISTS IX_Annotations_UpdatedAt
             ON Annotations (UpdatedAt);
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS ReadingProgress (
+            UserId TEXT NOT NULL,
+            ItemId TEXT NOT NULL,
+            Percentage REAL NOT NULL DEFAULT 0,
+            Position TEXT NOT NULL DEFAULT '',
+            IsFinished INTEGER NOT NULL DEFAULT 0,
+            CurrentPage INTEGER NOT NULL DEFAULT 0,
+            TotalPages INTEGER NOT NULL DEFAULT 0,
+            ChapterIndex INTEGER NOT NULL DEFAULT 0,
+            ChapterTitle TEXT NOT NULL DEFAULT '',
+            PageInChapter INTEGER NOT NULL DEFAULT 0,
+            TotalPagesInChapter INTEGER NOT NULL DEFAULT 0,
+            DeviceId TEXT NOT NULL DEFAULT '',
+            LastReadAt TEXT NOT NULL,
+            UpdatedAt TEXT NOT NULL,
+            Revision INTEGER NOT NULL,
+            PRIMARY KEY (UserId, ItemId)
+        );
+
+        CREATE INDEX IF NOT EXISTS IX_ReadingProgress_UserId_ItemId
+            ON ReadingProgress (UserId, ItemId);
+
+        CREATE INDEX IF NOT EXISTS IX_ReadingProgress_UserId_UpdatedAt
+            ON ReadingProgress (UserId, UpdatedAt);
+
+        CREATE INDEX IF NOT EXISTS IX_ReadingProgress_UpdatedAt
+            ON ReadingProgress (UpdatedAt);
         """
     ];
 
@@ -335,6 +371,81 @@ public sealed class SqliteAnnotationStore : IAnnotationStore
     }
 
     /// <inheritdoc />
+    public async Task<ReadingProgressRecord?> GetProgressAsync(
+        Guid userId,
+        string itemId,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(itemId);
+        itemId = itemId.Trim();
+        await InitializeAsync(cancellationToken).ConfigureAwait(false);
+
+        await using var connection = await OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        return await GetProgressInternalAsync(connection, null, userId, itemId, cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task<ReadingProgressWriteResult> UpsertProgressAsync(
+        ReadingProgressRecord progress,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(progress);
+        ArgumentException.ThrowIfNullOrWhiteSpace(progress.ItemId);
+        await InitializeAsync(cancellationToken).ConfigureAwait(false);
+
+        var itemId = progress.ItemId.Trim();
+        await using var connection = await OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        using var transaction = connection.BeginTransaction();
+        var existing = await GetProgressInternalAsync(
+            connection,
+            transaction,
+            progress.UserId,
+            itemId,
+            cancellationToken).ConfigureAwait(false);
+
+        var now = EnsureUtc(_clock());
+        var incomingLastReadAt = progress.LastReadAt == default
+            ? now
+            : EnsureUtc(progress.LastReadAt);
+
+        // A client whose lastReadAt is older than the stored server value is
+        // working from a stale snapshot: return the current server state so the
+        // client can merge instead of overwriting newer progress.
+        if (existing is not null && existing.LastReadAt > incomingLastReadAt)
+        {
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+            return new ReadingProgressWriteResult(existing, true);
+        }
+
+        var saved = progress with
+        {
+            UserId = progress.UserId,
+            ItemId = itemId,
+            Position = progress.Position ?? string.Empty,
+            ChapterTitle = progress.ChapterTitle ?? string.Empty,
+            DeviceId = progress.DeviceId ?? string.Empty,
+            LastReadAt = incomingLastReadAt,
+            UpdatedAt = now,
+            Revision = (existing?.Revision ?? 0) + 1
+        };
+
+        if (existing is null)
+        {
+            await InsertProgressAsync(connection, transaction, saved, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        else
+        {
+            await UpdateProgressAsync(connection, transaction, saved, cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return new ReadingProgressWriteResult(saved, false);
+    }
+
+    /// <inheritdoc />
     public async Task CreateBackupAsync(string destinationPath, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(destinationPath);
@@ -579,6 +690,119 @@ public sealed class SqliteAnnotationStore : IAnnotationStore
             Revision = reader.GetInt32(15)
         };
     }
+
+    private static async Task<ReadingProgressRecord?> GetProgressInternalAsync(
+        SqliteConnection connection,
+        SqliteTransaction? transaction,
+        Guid userId,
+        string itemId,
+        CancellationToken cancellationToken)
+    {
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = $"""
+            SELECT {ProgressSelectColumns}
+            FROM ReadingProgress
+            WHERE UserId = @UserId AND ItemId = @ItemId;
+            """;
+        command.Parameters.AddWithValue("@UserId", userId.ToString("D"));
+        command.Parameters.AddWithValue("@ItemId", itemId);
+
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        return await reader.ReadAsync(cancellationToken).ConfigureAwait(false)
+            ? ReadProgressRecord(reader)
+            : null;
+    }
+
+    private static async Task InsertProgressAsync(
+        SqliteConnection connection,
+        SqliteTransaction transaction,
+        ReadingProgressRecord progress,
+        CancellationToken cancellationToken)
+    {
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = """
+            INSERT INTO ReadingProgress (
+                UserId, ItemId, Percentage, Position, IsFinished, CurrentPage, TotalPages,
+                ChapterIndex, ChapterTitle, PageInChapter, TotalPagesInChapter, DeviceId,
+                LastReadAt, UpdatedAt, Revision
+            ) VALUES (
+                @UserId, @ItemId, @Percentage, @Position, @IsFinished, @CurrentPage, @TotalPages,
+                @ChapterIndex, @ChapterTitle, @PageInChapter, @TotalPagesInChapter, @DeviceId,
+                @LastReadAt, @UpdatedAt, @Revision
+            );
+            """;
+        BindProgressRecord(command, progress);
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task UpdateProgressAsync(
+        SqliteConnection connection,
+        SqliteTransaction transaction,
+        ReadingProgressRecord progress,
+        CancellationToken cancellationToken)
+    {
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = """
+            UPDATE ReadingProgress SET
+                Percentage = @Percentage,
+                Position = @Position,
+                IsFinished = @IsFinished,
+                CurrentPage = @CurrentPage,
+                TotalPages = @TotalPages,
+                ChapterIndex = @ChapterIndex,
+                ChapterTitle = @ChapterTitle,
+                PageInChapter = @PageInChapter,
+                TotalPagesInChapter = @TotalPagesInChapter,
+                DeviceId = @DeviceId,
+                LastReadAt = @LastReadAt,
+                UpdatedAt = @UpdatedAt,
+                Revision = @Revision
+            WHERE UserId = @UserId AND ItemId = @ItemId;
+            """;
+        BindProgressRecord(command, progress);
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private static void BindProgressRecord(SqliteCommand command, ReadingProgressRecord progress)
+    {
+        command.Parameters.AddWithValue("@UserId", progress.UserId.ToString("D"));
+        command.Parameters.AddWithValue("@ItemId", progress.ItemId);
+        command.Parameters.AddWithValue("@Percentage", progress.Percentage);
+        command.Parameters.AddWithValue("@Position", progress.Position);
+        command.Parameters.AddWithValue("@IsFinished", progress.IsFinished ? 1 : 0);
+        command.Parameters.AddWithValue("@CurrentPage", progress.CurrentPage);
+        command.Parameters.AddWithValue("@TotalPages", progress.TotalPages);
+        command.Parameters.AddWithValue("@ChapterIndex", progress.ChapterIndex);
+        command.Parameters.AddWithValue("@ChapterTitle", progress.ChapterTitle);
+        command.Parameters.AddWithValue("@PageInChapter", progress.PageInChapter);
+        command.Parameters.AddWithValue("@TotalPagesInChapter", progress.TotalPagesInChapter);
+        command.Parameters.AddWithValue("@DeviceId", progress.DeviceId);
+        command.Parameters.AddWithValue("@LastReadAt", FormatUtc(progress.LastReadAt));
+        command.Parameters.AddWithValue("@UpdatedAt", FormatUtc(progress.UpdatedAt));
+        command.Parameters.AddWithValue("@Revision", progress.Revision);
+    }
+
+    private static ReadingProgressRecord ReadProgressRecord(SqliteDataReader reader) => new()
+    {
+        UserId = Guid.Parse(reader.GetString(0)),
+        ItemId = reader.GetString(1),
+        Percentage = reader.GetDouble(2),
+        Position = reader.GetString(3),
+        IsFinished = reader.GetInt32(4) != 0,
+        CurrentPage = reader.GetInt32(5),
+        TotalPages = reader.GetInt32(6),
+        ChapterIndex = reader.GetInt32(7),
+        ChapterTitle = reader.GetString(8),
+        PageInChapter = reader.GetInt32(9),
+        TotalPagesInChapter = reader.GetInt32(10),
+        DeviceId = reader.GetString(11),
+        LastReadAt = ParseUtc(reader.GetString(12)),
+        UpdatedAt = ParseUtc(reader.GetString(13)),
+        Revision = reader.GetInt32(14)
+    };
 
     private static string ToContractKind(AnnotationKind kind) => kind switch
     {

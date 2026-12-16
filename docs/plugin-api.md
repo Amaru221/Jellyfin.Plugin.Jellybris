@@ -183,3 +183,8 @@ Las pruebas unitarias de validación están en `AnnotationValidatorTests` y las
 pruebas de integración/aislamiento en `AnnotationsIntegrationTests` (store
 SQLite real, dos usuarios, reapertura de BD, acceso por `itemId` y errores
 estructurados).
+
+## Progreso de lectura (E6-T1)
+
+La sincronización de progreso de lectura (3 niveles + conflicto `409`) se
+documenta en `docs/plugin-progress.md` (`/Jellybris/Progress/{itemId}`).

@@ -44,9 +44,14 @@ public sealed class PluginServiceRegistratorTests
 
         var descriptor = Assert.Single(services, d => d.ServiceType == typeof(IAnnotationStore));
         Assert.Equal(ServiceLifetime.Singleton, descriptor.Lifetime);
+        var progressDescriptor = Assert.Single(services, d => d.ServiceType == typeof(IReadingProgressStore));
+        Assert.Equal(ServiceLifetime.Singleton, progressDescriptor.Lifetime);
 
         using var provider = services.BuildServiceProvider();
         var store = Assert.IsType<SqliteAnnotationStore>(provider.GetRequiredService<IAnnotationStore>());
+        var progressStore = Assert.IsType<SqliteAnnotationStore>(
+            provider.GetRequiredService<IReadingProgressStore>());
+        Assert.Same(store, progressStore);
         Assert.Equal(
             Path.Combine(dataPath, "Jellybris", "annotations.db"),
             store.DatabasePath);

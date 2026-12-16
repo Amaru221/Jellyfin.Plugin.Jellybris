@@ -17,11 +17,15 @@ public sealed class PluginServiceRegistrator : IPluginServiceRegistrator
         ArgumentNullException.ThrowIfNull(serviceCollection);
 
         serviceCollection.AddSingleton<PluginInfoService>();
-        serviceCollection.AddSingleton<IAnnotationStore>(provider =>
+        serviceCollection.AddSingleton(provider =>
         {
             var paths = provider.GetRequiredService<IApplicationPaths>();
             var databasePath = SqliteAnnotationStore.GetDefaultDatabasePath(paths.DataPath);
             return new SqliteAnnotationStore(databasePath);
         });
+        serviceCollection.AddSingleton<IAnnotationStore>(provider =>
+            provider.GetRequiredService<SqliteAnnotationStore>());
+        serviceCollection.AddSingleton<IReadingProgressStore>(provider =>
+            provider.GetRequiredService<SqliteAnnotationStore>());
     }
 }

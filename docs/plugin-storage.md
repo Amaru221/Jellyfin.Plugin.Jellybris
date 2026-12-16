@@ -16,12 +16,16 @@ La base de datos se guarda en la carpeta de datos del plugin dentro del
 ```
 
 La ruta se resuelve mediante `SqliteAnnotationStore.GetDefaultDatabasePath` y
-se registra como singleton `IAnnotationStore` en el contenedor DI de Jellyfin
-desde `PluginServiceRegistrator`.
+se registra como singleton `SqliteAnnotationStore` en el contenedor DI de
+Jellyfin desde `PluginServiceRegistrator`; tanto `IAnnotationStore` como
+`IReadingProgressStore` resuelven esa misma instancia.
 
-## Esquema (versión 1)
+## Esquema (versión 2)
 
-Tabla `Annotations`:
+La base de datos incluye dos tablas: `Annotations` (versión 1) y
+`ReadingProgress` (versión 2, E6-T1).
+
+### Tabla `Annotations`
 
 | Columna | Tipo SQLite | Notas |
 | --- | --- | --- |
@@ -50,10 +54,42 @@ Tabla `Annotations`:
 La clave primaria compuesta `(UserId, Id)` garantiza aislamiento estricto entre
 usuarios aunque dos clientes generen el mismo UUID.
 
+### Tabla `ReadingProgress` (esquema versión 2)
+
+Progreso de lectura por usuario y libro con los tres niveles de E6-T1:
+
+| Columna | Tipo SQLite | Notas |
+| --- | --- | --- |
+| `UserId` | `TEXT` | GUID del usuario propietario; parte de la clave primaria `(UserId, ItemId)`. |
+| `ItemId` | `TEXT` | GUID del elemento de biblioteca normalizado. |
+| `Percentage` | `REAL` | Porcentaje `0..100`. |
+| `Position` | `TEXT` | Token opaco (CFI, offset, etc.). |
+| `IsFinished` | `INTEGER` | `0`/`1`; libro marcado como terminado. |
+| `CurrentPage` / `TotalPages` | `INTEGER` | Nivel 2: página actual y total. |
+| `ChapterIndex` | `INTEGER` | Nivel 3: índice de capítulo. |
+| `ChapterTitle` | `TEXT` | Nivel 3: título del capítulo. |
+| `PageInChapter` / `TotalPagesInChapter` | `INTEGER` | Nivel 3: página dentro del capítulo y total. |
+| `DeviceId` | `TEXT` | Dispositivo del último escritor. |
+| `LastReadAt` | `TEXT` | ISO-8601 UTC (`O`); timestamp del evento de lectura del cliente. |
+| `UpdatedAt` | `TEXT` | ISO-8601 UTC (`O`) asignado por el servidor. |
+| `Revision` | `INTEGER` | Revisión monótona por `(UserId, ItemId)`; empieza en `1`. |
+
+Índices:
+
+- `IX_ReadingProgress_UserId_ItemId` sobre `(UserId, ItemId)`.
+- `IX_ReadingProgress_UserId_UpdatedAt` sobre `(UserId, UpdatedAt)`.
+- `IX_ReadingProgress_UpdatedAt` sobre `(UpdatedAt)`.
+
+La clave primaria compuesta `(UserId, ItemId)` garantiza aislamiento entre
+usuarios. La API y el conflicto `409` se documentan en `docs/plugin-progress.md`.
+
 ## Migraciones
 
-- Versión actual: `CurrentSchemaVersion = 1`.
-- La versión se guarda en `PRAGMA user_version`.
+- Versión actual: `CurrentSchemaVersion = 2` (v1: `Annotations`; v2:
+  `ReadingProgress`).
+- La versión se guarda en `PRAGMA user_version`. Al arrancar, las migraciones
+  pendientes se aplican en orden y conservan los datos existentes (una BD v1
+  actualiza a v2 sin perder `Annotations`).
 - `InitializeAsync` es idempotente y está protegido con un semáforo.
 - Si la base tiene una versión superior a la soportada, se rechaza con
   `InvalidOperationException` en lugar de abrirla a ciegas.
@@ -77,6 +113,12 @@ usuarios aunque dos clientes generen el mismo UUID.
 - `CreateBackupAsync`: copia consistente mediante la API de backup online de
   SQLite (`SqliteConnection.BackupDatabase`); rechaza sobrescribir la propia BD.
 - `CheckIntegrityAsync`: ejecuta `PRAGMA integrity_check`.
+- `GetProgressAsync`: lectura de `ReadingProgress` por `(UserId, ItemId)`.
+- `UpsertProgressAsync`: transacción atómica que lee el registro actual y, si
+  `existing.LastReadAt > incoming.LastReadAt`, devuelve conflicto (`409`) con el
+  estado actual sin sobrescribirlo; si no, inserta o actualiza con
+  `UpdatedAt` del servidor y `Revision` incrementada. `LastReadAt` omitido usa
+  el reloj del servidor.
 
 ## Concurrencia y recuperación
 
@@ -97,3 +139,8 @@ esquema/índices/versión, round-trip de todos los campos, revisión y timestamp
 aislamiento entre usuarios, filtros, cambios incrementales con tombstones,
 borrado lógico idempotente/restauración, lotes atómicos, backup legible e
 integridad, y persistencia entre instancias.
+
+`Jellyfin.Plugin.Jellybris.Tests/ReadingProgressStoreTests.cs` cubre el esquema
+v2, la migración v1→v2 conservando anotaciones, el round-trip de los tres
+niveles, la detección de conflictos por `lastReadAt`, el aislamiento por
+usuario/libro, la persistencia entre instancias y los backups.
