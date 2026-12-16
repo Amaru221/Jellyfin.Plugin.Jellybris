@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Plugin>
+  <Name>Jellybris</Name>
+  <Guid>e3c8cfac-dbf7-450c-a4e4-224c8911a638</Guid>
+  <Version>0.1.0.0</Version>
+  <TargetAbi>12.0.0.0</TargetAbi>
+  <MinServerVersion>12.0.0.0</MinServerVersion>
+  <MaxServerVersion>12.99.99.99</MaxServerVersion>
+  <TestedServerVersion>12.4.0.0</TestedServerVersion>
+  <Description>Sincroniza las anotaciones de Jellybris (subrayados, notas y marcadores) entre dispositivos mediante Jellyfin.</Description>
+  <Owner>Amaru221</Owner>
+  <Category>General</Category>
+</Plugin>

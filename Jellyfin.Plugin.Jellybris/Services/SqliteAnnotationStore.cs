@@ -1,0 +1,611 @@
+using System.Globalization;
+using System.Text.Json;
+using Jellyfin.Plugin.Jellybris.Models;
+using Microsoft.Data.Sqlite;
+
+namespace Jellyfin.Plugin.Jellybris.Services;
+
+/// <summary>
+/// SQLite-backed annotation store with versioned migrations, per-user isolation
+/// and online backups.
+/// </summary>
+public sealed class SqliteAnnotationStore : IAnnotationStore
+{
+    /// <summary>
+    /// Current schema version stored in SQLite's <c>user_version</c> pragma.
+    /// </summary>
+    public const int CurrentSchemaVersion = 1;
+
+    private const string SelectColumns = """
+        Id, UserId, ItemId, Kind, Format, CfiStart, CfiEnd, Page,
+        Rects, SelectedText, Note, Color, CreatedAt, UpdatedAt, DeletedAt, Revision
+        """;
+
+    private static readonly string[] Migrations =
+    [
+        """
+        CREATE TABLE IF NOT EXISTS Annotations (
+            Id TEXT NOT NULL,
+            UserId TEXT NOT NULL,
+            ItemId TEXT NOT NULL,
+            Kind TEXT NOT NULL,
+            Format TEXT NOT NULL,
+            CfiStart TEXT NOT NULL DEFAULT '',
+            CfiEnd TEXT NOT NULL DEFAULT '',
+            Page INTEGER NOT NULL DEFAULT 0,
+            Rects TEXT NOT NULL DEFAULT '[]',
+            SelectedText TEXT NOT NULL DEFAULT '',
+            Note TEXT NOT NULL DEFAULT '',
+            Color INTEGER NOT NULL,
+            CreatedAt TEXT NOT NULL,
+            UpdatedAt TEXT NOT NULL,
+            DeletedAt TEXT,
+            Revision INTEGER NOT NULL,
+            PRIMARY KEY (UserId, Id)
+        );
+
+        CREATE INDEX IF NOT EXISTS IX_Annotations_UserId_ItemId
+            ON Annotations (UserId, ItemId);
+
+        CREATE INDEX IF NOT EXISTS IX_Annotations_UserId_UpdatedAt
+            ON Annotations (UserId, UpdatedAt);
+
+        CREATE INDEX IF NOT EXISTS IX_Annotations_UpdatedAt
+            ON Annotations (UpdatedAt);
+        """
+    ];
+
+    private readonly string _databasePath;
+    private readonly string _connectionString;
+    private readonly Func<DateTime> _clock;
+    private readonly SemaphoreSlim _initializeLock = new(1, 1);
+    private volatile bool _initialized;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="SqliteAnnotationStore"/> class.
+    /// </summary>
+    /// <param name="databasePath">Path to the SQLite database file.</param>
+    /// <param name="clock">Optional UTC clock (used by tests).</param>
+    public SqliteAnnotationStore(string databasePath, Func<DateTime>? clock = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(databasePath);
+
+        _databasePath = Path.GetFullPath(databasePath);
+        _clock = clock ?? (() => DateTime.UtcNow);
+
+        var builder = new SqliteConnectionStringBuilder
+        {
+            DataSource = _databasePath,
+            Mode = SqliteOpenMode.ReadWriteCreate,
+            Cache = SqliteCacheMode.Shared,
+            Pooling = true
+        };
+        _connectionString = builder.ToString();
+    }
+
+    /// <summary>
+    /// Gets the full path to the SQLite database file.
+    /// </summary>
+    public string DatabasePath => _databasePath;
+
+    /// <summary>
+    /// Gets the default database path under Jellyfin's plugin data directory.
+    /// </summary>
+    /// <param name="jellyfinDataPath">Jellyfin <c>DataPath</c> value.</param>
+    /// <returns>Full path to <c>Jellybris/annotations.db</c>.</returns>
+    public static string GetDefaultDatabasePath(string jellyfinDataPath)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(jellyfinDataPath);
+        return Path.Combine(jellyfinDataPath, "Jellybris", "annotations.db");
+    }
+
+    /// <inheritdoc />
+    public async Task InitializeAsync(CancellationToken cancellationToken = default)
+    {
+        if (_initialized)
+        {
+            return;
+        }
+
+        await _initializeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (_initialized)
+            {
+                return;
+            }
+
+            var directory = Path.GetDirectoryName(_databasePath);
+            if (!string.IsNullOrEmpty(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
+
+            await using var connection = await OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+            var currentVersion = await GetUserVersionAsync(connection, cancellationToken).ConfigureAwait(false);
+            if (currentVersion > CurrentSchemaVersion)
+            {
+                throw new InvalidOperationException(
+                    $"Database schema version {currentVersion} is newer than supported version {CurrentSchemaVersion}.");
+            }
+
+            for (var version = currentVersion; version < CurrentSchemaVersion; version++)
+            {
+                using var transaction = connection.BeginTransaction();
+                await using var command = connection.CreateCommand();
+                command.Transaction = transaction;
+                command.CommandText = Migrations[version];
+                await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+
+                command.CommandText = string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"PRAGMA user_version = {version + 1};");
+                await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+                await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            await using (var walCommand = connection.CreateCommand())
+            {
+                walCommand.CommandText = "PRAGMA journal_mode = WAL;";
+                await walCommand.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            _initialized = true;
+        }
+        finally
+        {
+            _initializeLock.Release();
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<AnnotationRecord?> GetByIdAsync(
+        Guid userId,
+        string id,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(id);
+        id = id.Trim();
+        await InitializeAsync(cancellationToken).ConfigureAwait(false);
+
+        await using var connection = await OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        return await GetByIdInternalAsync(connection, null, userId, id, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<AnnotationRecord>> ListAsync(
+        Guid userId,
+        string? itemId = null,
+        bool includeDeleted = false,
+        CancellationToken cancellationToken = default)
+    {
+        await InitializeAsync(cancellationToken).ConfigureAwait(false);
+        itemId = itemId?.Trim();
+
+        await using var connection = await OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = connection.CreateCommand();
+        command.CommandText = $"""
+            SELECT {SelectColumns}
+            FROM Annotations
+            WHERE UserId = @UserId
+              AND (@ItemId IS NULL OR ItemId = @ItemId)
+              AND (@IncludeDeleted = 1 OR DeletedAt IS NULL)
+            ORDER BY CreatedAt ASC, Id ASC;
+            """;
+        command.Parameters.AddWithValue("@UserId", userId.ToString("D"));
+        command.Parameters.AddWithValue("@ItemId", (object?)itemId ?? DBNull.Value);
+        command.Parameters.AddWithValue("@IncludeDeleted", includeDeleted ? 1 : 0);
+
+        var results = new List<AnnotationRecord>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            results.Add(ReadRecord(reader));
+        }
+
+        return results;
+    }
+
+    /// <inheritdoc />
+    public async Task<AnnotationRecord> UpsertAsync(
+        AnnotationRecord annotation,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(annotation);
+        await InitializeAsync(cancellationToken).ConfigureAwait(false);
+
+        await using var connection = await OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        using var transaction = connection.BeginTransaction();
+        var saved = await UpsertInternalAsync(
+            connection,
+            transaction,
+            EnsureUtc(_clock()),
+            annotation,
+            cancellationToken).ConfigureAwait(false);
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return saved;
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<AnnotationRecord>> UpsertManyAsync(
+        Guid userId,
+        IEnumerable<AnnotationRecord> annotations,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(annotations);
+        var incoming = annotations.ToList();
+        if (incoming.Count == 0)
+        {
+            return Array.Empty<AnnotationRecord>();
+        }
+
+        await InitializeAsync(cancellationToken).ConfigureAwait(false);
+
+        await using var connection = await OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        using var transaction = connection.BeginTransaction();
+        var now = EnsureUtc(_clock());
+        var saved = new List<AnnotationRecord>(incoming.Count);
+        foreach (var annotation in incoming)
+        {
+            ArgumentNullException.ThrowIfNull(annotation);
+            saved.Add(await UpsertInternalAsync(
+                connection,
+                transaction,
+                now,
+                annotation with { UserId = userId },
+                cancellationToken).ConfigureAwait(false));
+        }
+
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return saved;
+    }
+
+    /// <inheritdoc />
+    public async Task<AnnotationRecord?> SoftDeleteAsync(
+        Guid userId,
+        string id,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(id);
+        id = id.Trim();
+        await InitializeAsync(cancellationToken).ConfigureAwait(false);
+
+        await using var connection = await OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        using var transaction = connection.BeginTransaction();
+        var existing = await GetByIdInternalAsync(connection, transaction, userId, id, cancellationToken)
+            .ConfigureAwait(false);
+        if (existing is null)
+        {
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+            return null;
+        }
+
+        if (existing.DeletedAt is not null)
+        {
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+            return existing;
+        }
+
+        var now = EnsureUtc(_clock());
+        var saved = existing with
+        {
+            DeletedAt = now,
+            UpdatedAt = now,
+            Revision = existing.Revision + 1
+        };
+        await UpdateAsync(connection, transaction, saved, cancellationToken).ConfigureAwait(false);
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return saved;
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<AnnotationRecord>> GetChangesSinceAsync(
+        Guid userId,
+        DateTime? since,
+        string? itemId = null,
+        CancellationToken cancellationToken = default)
+    {
+        await InitializeAsync(cancellationToken).ConfigureAwait(false);
+        itemId = itemId?.Trim();
+
+        await using var connection = await OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = connection.CreateCommand();
+        command.CommandText = $"""
+            SELECT {SelectColumns}
+            FROM Annotations
+            WHERE UserId = @UserId
+              AND (@ItemId IS NULL OR ItemId = @ItemId)
+              AND (@Since IS NULL OR UpdatedAt > @Since)
+            ORDER BY UpdatedAt ASC, Revision ASC, Id ASC;
+            """;
+        command.Parameters.AddWithValue("@UserId", userId.ToString("D"));
+        command.Parameters.AddWithValue("@ItemId", (object?)itemId ?? DBNull.Value);
+        command.Parameters.AddWithValue(
+            "@Since",
+            since is null ? DBNull.Value : FormatUtc(since.Value));
+
+        var results = new List<AnnotationRecord>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            results.Add(ReadRecord(reader));
+        }
+
+        return results;
+    }
+
+    /// <inheritdoc />
+    public async Task CreateBackupAsync(string destinationPath, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(destinationPath);
+        await InitializeAsync(cancellationToken).ConfigureAwait(false);
+
+        var fullDestination = Path.GetFullPath(destinationPath);
+        if (string.Equals(fullDestination, _databasePath, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("Backup destination must differ from the database path.");
+        }
+
+        var directory = Path.GetDirectoryName(fullDestination);
+        if (!string.IsNullOrEmpty(directory))
+        {
+            Directory.CreateDirectory(directory);
+        }
+
+        if (File.Exists(fullDestination))
+        {
+            File.Delete(fullDestination);
+        }
+
+        var destinationBuilder = new SqliteConnectionStringBuilder
+        {
+            DataSource = fullDestination,
+            Mode = SqliteOpenMode.ReadWriteCreate,
+            Pooling = false
+        };
+
+        await using var source = await OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var destination = new SqliteConnection(destinationBuilder.ToString());
+        await destination.OpenAsync(cancellationToken).ConfigureAwait(false);
+        source.BackupDatabase(destination);
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> CheckIntegrityAsync(CancellationToken cancellationToken = default)
+    {
+        await InitializeAsync(cancellationToken).ConfigureAwait(false);
+
+        await using var connection = await OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "PRAGMA integrity_check;";
+        var result = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) as string;
+        return string.Equals(result, "ok", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private async Task<SqliteConnection> OpenConnectionAsync(CancellationToken cancellationToken)
+    {
+        var connection = new SqliteConnection(_connectionString);
+        await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
+
+        await using var command = connection.CreateCommand();
+        command.CommandText = "PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;";
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        return connection;
+    }
+
+    private static async Task<int> GetUserVersionAsync(SqliteConnection connection, CancellationToken cancellationToken)
+    {
+        await using var command = connection.CreateCommand();
+        command.CommandText = "PRAGMA user_version;";
+        var value = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+        return Convert.ToInt32(value, CultureInfo.InvariantCulture);
+    }
+
+    private static async Task<AnnotationRecord?> GetByIdInternalAsync(
+        SqliteConnection connection,
+        SqliteTransaction? transaction,
+        Guid userId,
+        string id,
+        CancellationToken cancellationToken)
+    {
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = $"""
+            SELECT {SelectColumns}
+            FROM Annotations
+            WHERE UserId = @UserId AND Id = @Id;
+            """;
+        command.Parameters.AddWithValue("@UserId", userId.ToString("D"));
+        command.Parameters.AddWithValue("@Id", id);
+
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        return await reader.ReadAsync(cancellationToken).ConfigureAwait(false)
+            ? ReadRecord(reader)
+            : null;
+    }
+
+    private async Task<AnnotationRecord> UpsertInternalAsync(
+        SqliteConnection connection,
+        SqliteTransaction transaction,
+        DateTime now,
+        AnnotationRecord incoming,
+        CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(incoming.Id);
+        ArgumentException.ThrowIfNullOrWhiteSpace(incoming.ItemId);
+        var normalizedId = incoming.Id.Trim();
+
+        var existing = await GetByIdInternalAsync(
+            connection,
+            transaction,
+            incoming.UserId,
+            normalizedId,
+            cancellationToken).ConfigureAwait(false);
+
+        var createdAt = existing?.CreatedAt
+            ?? (incoming.CreatedAt == default ? now : EnsureUtc(incoming.CreatedAt));
+
+        var saved = incoming with
+        {
+            Id = normalizedId,
+            ItemId = incoming.ItemId.Trim(),
+            Format = incoming.Format ?? string.Empty,
+            CfiStart = incoming.CfiStart ?? string.Empty,
+            CfiEnd = incoming.CfiEnd ?? string.Empty,
+            Rects = incoming.Rects?.ToArray() ?? Array.Empty<double>(),
+            SelectedText = incoming.SelectedText ?? string.Empty,
+            Note = incoming.Note ?? string.Empty,
+            CreatedAt = createdAt,
+            UpdatedAt = now,
+            DeletedAt = incoming.DeletedAt is null ? null : EnsureUtc(incoming.DeletedAt.Value),
+            Revision = (existing?.Revision ?? 0) + 1
+        };
+
+        if (existing is null)
+        {
+            await InsertAsync(connection, transaction, saved, cancellationToken).ConfigureAwait(false);
+        }
+        else
+        {
+            await UpdateAsync(connection, transaction, saved, cancellationToken).ConfigureAwait(false);
+        }
+
+        return saved;
+    }
+
+    private static async Task InsertAsync(
+        SqliteConnection connection,
+        SqliteTransaction transaction,
+        AnnotationRecord record,
+        CancellationToken cancellationToken)
+    {
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = """
+            INSERT INTO Annotations (
+                Id, UserId, ItemId, Kind, Format, CfiStart, CfiEnd, Page,
+                Rects, SelectedText, Note, Color, CreatedAt, UpdatedAt, DeletedAt, Revision
+            ) VALUES (
+                @Id, @UserId, @ItemId, @Kind, @Format, @CfiStart, @CfiEnd, @Page,
+                @Rects, @SelectedText, @Note, @Color, @CreatedAt, @UpdatedAt, @DeletedAt, @Revision
+            );
+            """;
+        BindRecord(command, record);
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task UpdateAsync(
+        SqliteConnection connection,
+        SqliteTransaction transaction,
+        AnnotationRecord record,
+        CancellationToken cancellationToken)
+    {
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = """
+            UPDATE Annotations SET
+                ItemId = @ItemId,
+                Kind = @Kind,
+                Format = @Format,
+                CfiStart = @CfiStart,
+                CfiEnd = @CfiEnd,
+                Page = @Page,
+                Rects = @Rects,
+                SelectedText = @SelectedText,
+                Note = @Note,
+                Color = @Color,
+                CreatedAt = @CreatedAt,
+                UpdatedAt = @UpdatedAt,
+                DeletedAt = @DeletedAt,
+                Revision = @Revision
+            WHERE UserId = @UserId AND Id = @Id;
+            """;
+        BindRecord(command, record);
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private static void BindRecord(SqliteCommand command, AnnotationRecord record)
+    {
+        command.Parameters.AddWithValue("@Id", record.Id);
+        command.Parameters.AddWithValue("@UserId", record.UserId.ToString("D"));
+        command.Parameters.AddWithValue("@ItemId", record.ItemId);
+        command.Parameters.AddWithValue("@Kind", ToContractKind(record.Kind));
+        command.Parameters.AddWithValue("@Format", record.Format);
+        command.Parameters.AddWithValue("@CfiStart", record.CfiStart);
+        command.Parameters.AddWithValue("@CfiEnd", record.CfiEnd);
+        command.Parameters.AddWithValue("@Page", record.Page);
+        command.Parameters.AddWithValue("@Rects", JsonSerializer.Serialize(record.Rects));
+        command.Parameters.AddWithValue("@SelectedText", record.SelectedText);
+        command.Parameters.AddWithValue("@Note", record.Note);
+        command.Parameters.AddWithValue("@Color", record.Color);
+        command.Parameters.AddWithValue("@CreatedAt", FormatUtc(record.CreatedAt));
+        command.Parameters.AddWithValue("@UpdatedAt", FormatUtc(record.UpdatedAt));
+        command.Parameters.AddWithValue(
+            "@DeletedAt",
+            record.DeletedAt is null ? DBNull.Value : FormatUtc(record.DeletedAt.Value));
+        command.Parameters.AddWithValue("@Revision", record.Revision);
+    }
+
+    private static AnnotationRecord ReadRecord(SqliteDataReader reader)
+    {
+        var rectsJson = reader.GetString(8);
+        IReadOnlyList<double> rects;
+        try
+        {
+            rects = JsonSerializer.Deserialize<List<double>>(rectsJson) ?? new List<double>();
+        }
+        catch (JsonException)
+        {
+            rects = Array.Empty<double>();
+        }
+
+        return new AnnotationRecord
+        {
+            Id = reader.GetString(0),
+            UserId = Guid.Parse(reader.GetString(1)),
+            ItemId = reader.GetString(2),
+            Kind = ParseContractKind(reader.GetString(3)),
+            Format = reader.GetString(4),
+            CfiStart = reader.GetString(5),
+            CfiEnd = reader.GetString(6),
+            Page = reader.GetInt32(7),
+            Rects = rects,
+            SelectedText = reader.GetString(9),
+            Note = reader.GetString(10),
+            Color = reader.GetInt64(11),
+            CreatedAt = ParseUtc(reader.GetString(12)),
+            UpdatedAt = ParseUtc(reader.GetString(13)),
+            DeletedAt = reader.IsDBNull(14) ? null : ParseUtc(reader.GetString(14)),
+            Revision = reader.GetInt32(15)
+        };
+    }
+
+    private static string ToContractKind(AnnotationKind kind) => kind switch
+    {
+        AnnotationKind.Highlight => "highlight",
+        AnnotationKind.Note => "note",
+        AnnotationKind.Bookmark => "bookmark",
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unsupported annotation kind.")
+    };
+
+    private static AnnotationKind ParseContractKind(string value) => value switch
+    {
+        "highlight" => AnnotationKind.Highlight,
+        "note" => AnnotationKind.Note,
+        "bookmark" => AnnotationKind.Bookmark,
+        _ => throw new InvalidOperationException($"Unsupported annotation kind '{value}'.")
+    };
+
+    private static DateTime EnsureUtc(DateTime value) => value.Kind switch
+    {
+        DateTimeKind.Utc => value,
+        DateTimeKind.Local => value.ToUniversalTime(),
+        _ => DateTime.SpecifyKind(value, DateTimeKind.Utc)
+    };
+
+    private static string FormatUtc(DateTime value) =>
+        EnsureUtc(value).ToString("O", CultureInfo.InvariantCulture);
+
+    private static DateTime ParseUtc(string value) =>
+        EnsureUtc(DateTime.Parse(value, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind));
+}

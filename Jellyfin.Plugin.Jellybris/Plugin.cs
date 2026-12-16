@@ -1,0 +1,53 @@
+using Jellyfin.Plugin.Jellybris.Configuration;
+using MediaBrowser.Common.Configuration;
+using MediaBrowser.Common.Plugins;
+using MediaBrowser.Model.Serialization;
+
+namespace Jellyfin.Plugin.Jellybris;
+
+/// <summary>
+/// Main plugin entry point for Jellybris annotation synchronization.
+/// </summary>
+public class Plugin : BasePlugin<PluginConfiguration>
+{
+    /// <summary>
+    /// Stable plugin display name.
+    /// </summary>
+    public const string PluginName = "Jellybris";
+
+    /// <summary>
+    /// Stable plugin identifier shared with plugin.xml and meta.json.
+    /// </summary>
+    public static readonly Guid PluginId = Guid.Parse("e3c8cfac-dbf7-450c-a4e4-224c8911a638");
+
+    /// <summary>
+    /// Plugin semantic version (four-part Jellyfin format).
+    /// </summary>
+    public static readonly Version PluginVersion = new(0, 1, 0, 0);
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="Plugin"/> class.
+    /// </summary>
+    /// <param name="applicationPaths">Jellyfin application paths.</param>
+    /// <param name="xmlSerializer">Jellyfin XML serializer.</param>
+    public Plugin(IApplicationPaths applicationPaths, IXmlSerializer xmlSerializer)
+        : base(applicationPaths, xmlSerializer)
+    {
+        Instance = this;
+    }
+
+    /// <summary>
+    /// Gets the current plugin instance.
+    /// </summary>
+    public static Plugin? Instance { get; private set; }
+
+    /// <inheritdoc />
+    public override string Name => PluginName;
+
+    /// <inheritdoc />
+    public override Guid Id => PluginId;
+
+    /// <inheritdoc />
+    public override string Description =>
+        "Sincroniza las anotaciones de Jellybris (subrayados, notas y marcadores) entre dispositivos mediante Jellyfin.";
+}

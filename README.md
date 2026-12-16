@@ -1,0 +1,64 @@
+# Jellyfin.Plugin.Jellybris
+
+Plugin propio de Jellyfin para sincronizar las anotaciones de lectura
+(subrayados, notas y marcadores) de **Jellybris** entre dispositivos.
+
+- **Servidor:** Jellyfin 12.x como mínimo; versión de referencia validada 12.4.0.
+- **Plataforma:** .NET 10 (`net10.0`), C#.
+- **Almacenamiento:** SQLite en `<Jellyfin DataPath>/Jellybris/annotations.db`.
+- **Licencia:** MIT (ver `LICENSE`).
+- **Repositorio de la app:** https://github.com/Amaru221/Jellybris
+
+## Estado
+
+| Tarea | Estado | Contenido |
+| --- | --- | --- |
+| E4-T1 | Completada | Alcance del MVP congelado (`docs/plugin-mvp.md`). |
+| E4-T2 | Completada | Proyecto de plugin Jellyfin 12.x en .NET 10, `BasePlugin`, DI, `plugin.xml`/`meta.json` y tests. |
+| E4-T3 | Completada | Controlador REST autenticado `/Jellybris/Annotations` (`docs/plugin-api.md`). |
+| E4-T4 | Completada | Almacenamiento SQLite con migraciones, índices, backups e integridad (`docs/plugin-storage.md`). |
+| E4-T5 | Pendiente | Límites, validación exhaustiva, seguridad y pruebas de integración. |
+| E4-T6..T12 | Pendiente | Cliente/sync en Flutter, empaquetado y validación E2E contra Jellyfin 12.4. |
+
+## Estructura
+
+```text
+├── global.json
+├── Jellyfin.Plugin.Jellybris.sln
+├── Jellyfin.Plugin.Jellybris/       # Código del plugin
+├── Jellyfin.Plugin.Jellybris.Tests/ # Tests xUnit
+└── docs/
+    ├── plugin-mvp.md
+    ├── plugin-development.md
+    ├── plugin-api.md
+    └── plugin-storage.md
+```
+
+## Requisitos
+
+- **SDK de .NET 10** (`net10.0`), que es el framework usado por Jellyfin 12.x y
+  por los paquetes `Jellyfin.Controller` / `Jellyfin.Model` 12.4.0.
+
+## Compilar y probar
+
+Desde la raíz del repositorio:
+
+```powershell
+dotnet restore Jellyfin.Plugin.Jellybris.sln
+dotnet test Jellyfin.Plugin.Jellybris.sln --nologo
+dotnet build Jellyfin.Plugin.Jellybris.sln -c Release --nologo
+```
+
+La salida Release queda en `Jellyfin.Plugin.Jellybris/bin/Release/net10.0/` con
+`Jellyfin.Plugin.Jellybris.dll`, `plugin.xml`, `meta.json` y las dependencias de
+SQLite (sin los ensamblados del servidor Jellyfin).
+
+## Procedencia
+
+El código y la documentación del plugin se desarrollaron inicialmente dentro
+del repositorio de la app Jellybris y se extrajeron a este repositorio propio
+el 2026-12-16. Commits originales de referencia en
+[Amaru221/Jellybris](https://github.com/Amaru221/Jellybris):
+
+- `e295afd` — Tareas E4-T1/E4-T2.
+- `e38e876` — Tareas E4-T3/E4-T4.
