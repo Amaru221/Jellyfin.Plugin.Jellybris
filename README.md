@@ -1,7 +1,10 @@
 # Jellyfin.Plugin.Jellybris
 
-Plugin propio de Jellyfin para sincronizar las anotaciones de lectura
-(subrayados, notas y marcadores) de **Jellybris** entre dispositivos.
+Plugin propio de Jellyfin para sincronizar entre dispositivos los datos de
+lectura de **Jellybris**: anotaciones (subrayados, notas y marcadores),
+progreso de lectura en 3 niveles (universal, página y capítulo), blobs JSON
+opacos del cliente, sesiones de lectura con cierre automático por inactividad y
+estadísticas de lectura.
 
 - **Servidor:** Jellyfin 12.x como mínimo; versión de referencia validada 12.4.0.
 - **Plataforma:** .NET 10 (`net10.0`), C#.
@@ -59,7 +62,7 @@ https://raw.githubusercontent.com/Amaru221/Jellyfin.Plugin.Jellybris/main/manife
 
 3. Guardar y refrescar el catálogo de plugins.
 4. Buscar **`Jellybris`** en el buscador/catálogo de complementos. Debe
-   aparecer como **Jellybris** versión **`0.1.0.2`**, categoría **General**
+   aparecer como **Jellybris** versión **`0.2.0.0`**, categoría **General**
    (requiere **Jellyfin 12.x**).
 5. Instalar el plugin y reiniciar Jellyfin cuando lo solicite.
 

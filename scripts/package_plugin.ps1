@@ -82,13 +82,13 @@ $manifestItem = [ordered]@{
     guid        = $guid
     name        = $name
     description = $description
-    overview    = 'Sincroniza las anotaciones de lectura de Jellybris (subrayados, notas y marcadores) entre dispositivos mediante Jellyfin.'
+    overview    = 'Sincroniza entre dispositivos las anotaciones, el progreso de lectura en 3 niveles, los blobs de cliente, las sesiones de lectura y las estadisticas de Jellybris mediante Jellyfin.'
     owner       = $owner
     category    = $category
     versions    = @(
         [ordered]@{
             version    = $version
-            changelog  = "Release $version del plugin Jellybris: API REST de anotaciones, almacenamiento SQLite, validacion y empaquetado."
+            changelog  = "Release $version del plugin Jellybris: anotaciones, progreso de lectura en 3 niveles y por lotes con conflicto 409, blobs JSON opacos, sesiones de lectura con cierre automatico por inactividad, estadisticas por usuario, SQLite v4 y empaquetado."
             targetAbi  = $targetAbi
             sourceUrl  = "https://github.com/Amaru221/Jellyfin.Plugin.Jellybris/releases/download/v$version/$zipFileName"
             checksum   = $md5

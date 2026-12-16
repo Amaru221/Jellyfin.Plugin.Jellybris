@@ -23,7 +23,7 @@ public class Plugin : BasePlugin<PluginConfiguration>
     /// <summary>
     /// Plugin semantic version (four-part Jellyfin format).
     /// </summary>
-    public static readonly Version PluginVersion = new(0, 1, 0, 2);
+    public static readonly Version PluginVersion = new(0, 2, 0, 0);
 
     /// <summary>
     /// Initializes a new instance of the <see cref="Plugin"/> class.
@@ -49,5 +49,5 @@ public class Plugin : BasePlugin<PluginConfiguration>
 
     /// <inheritdoc />
     public override string Description =>
-        "Sincroniza las anotaciones de Jellybris (subrayados, notas y marcadores) entre dispositivos mediante Jellyfin.";
+        "Sincroniza entre dispositivos las anotaciones, el progreso de lectura, los datos del cliente y las sesiones de lectura de Jellybris mediante Jellyfin.";
 }
