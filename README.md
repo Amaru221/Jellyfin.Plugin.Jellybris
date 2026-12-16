@@ -18,21 +18,36 @@ Plugin propio de Jellyfin para sincronizar las anotaciones de lectura
 | E4-T3 | Completada | Controlador REST autenticado `/Jellybris/Annotations` (`docs/plugin-api.md`). |
 | E4-T4 | Completada | Almacenamiento SQLite con migraciones, índices, backups e integridad (`docs/plugin-storage.md`). |
 | E4-T5 | Completada | Límites y validación centralizada, errores estructurados y pruebas unitarias/de integración (`docs/plugin-api.md`). |
-| E4-T6..T12 | Pendiente | Cliente/sync en Flutter, empaquetado y validación E2E contra Jellyfin 12.4. |
+| E4-T11 | Completada | Empaquetado ZIP con checksum, `manifest.json` de repositorio Jellyfin y guía de instalación (`docs/plugin-installation.md`). |
+| E4-T6..T10, E4-T12 | Pendiente | Cliente/sync en Flutter y validación E2E contra Jellyfin 12.4. |
 
 ## Estructura
 
 ```text
 ├── global.json
 ├── Jellyfin.Plugin.Jellybris.sln
+├── manifest.json                    # Manifiesto de repositorio de plugins Jellyfin
 ├── Jellyfin.Plugin.Jellybris/       # Código del plugin
 ├── Jellyfin.Plugin.Jellybris.Tests/ # Tests xUnit
+├── scripts/package_plugin.ps1       # Empaquetado ZIP + checksums + manifest
 └── docs/
     ├── plugin-mvp.md
     ├── plugin-development.md
     ├── plugin-api.md
-    └── plugin-storage.md
+    ├── plugin-storage.md
+    └── plugin-installation.md
 ```
+
+## Instalación en Jellyfin
+
+Añadir el repositorio de plugins:
+
+```text
+https://raw.githubusercontent.com/Amaru221/Jellyfin.Plugin.Jellybris/main/manifest.json
+```
+
+o instalar manualmente el ZIP generado con `scripts/package_plugin.ps1`.
+Detalles en `docs/plugin-installation.md`.
 
 ## Requisitos
 

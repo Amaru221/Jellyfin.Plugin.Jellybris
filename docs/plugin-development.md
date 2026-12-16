@@ -100,10 +100,17 @@ La salida Release del plugin queda en
 ensamblados del servidor). El empaquetado ZIP/DLL instalable y la publicación
 del manifiesto de repositorio corresponden a **E4-T11**.
 
+## Empaquetado e instalación
+
+- `scripts/package_plugin.ps1` compila/tests en Release, crea
+  `dist/Jellyfin.Plugin.Jellybris-<versión>.zip` + `.sha256`, y actualiza
+  `manifest.json` con la URL del release y checksums.
+- `docs/plugin-installation.md` documenta la instalación desde el repositorio
+  de plugins de Jellyfin, la instalación manual del ZIP, la verificación y la
+  actualización/desinstalación (E4-T11).
+
 ## Siguientes pasos
 
 - **E4-T6:** `AnnotationApi` en Flutter (cliente Dio/Tentacle, DTOs y detección
   de plugin ausente) en el repositorio de la app Jellybris.
-- **E4-T11:** empaquetado ZIP/DLL instalable y documentación de instalación del
-  plugin.
 - **E4-T12:** validación extremo a extremo contra Jellyfin 12.4.
