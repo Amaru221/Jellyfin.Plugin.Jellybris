@@ -123,4 +123,89 @@ public sealed class ReadingProgressValidatorTests
             LastReadAt = null
         }));
     }
+
+    [Fact]
+    public void ValidateBatch_AcceptsEmptyAndMaximumSizedValidBatch()
+    {
+        Assert.Null(ReadingProgressValidator.ValidateBatch(new ReadingProgressBatchRequest()));
+
+        var entries = Enumerable.Range(0, ReadingProgressValidator.MaxBatchSize)
+            .Select(_ => NewEntry(Guid.NewGuid(), 50))
+            .ToArray();
+        var batch = new ReadingProgressBatchRequest { Changes = entries };
+
+        Assert.Null(ReadingProgressValidator.ValidateBatch(batch));
+    }
+
+    [Fact]
+    public void ValidateBatch_RejectsNullRequestNullChangesAndTooManyEntries()
+    {
+        Assert.NotNull(ReadingProgressValidator.ValidateBatch(null));
+        Assert.NotNull(ReadingProgressValidator.ValidateBatch(new ReadingProgressBatchRequest
+        {
+            Changes = null!
+        }));
+
+        var tooMany = Enumerable.Range(0, ReadingProgressValidator.MaxBatchSize + 1)
+            .Select(_ => NewEntry(Guid.NewGuid(), 10))
+            .ToArray();
+        var error = ReadingProgressValidator.ValidateBatch(new ReadingProgressBatchRequest { Changes = tooMany });
+        Assert.NotNull(error);
+        Assert.Contains("at most 100", error);
+    }
+
+    [Fact]
+    public void ValidateBatch_RejectsInvalidAndDuplicateItemIds()
+    {
+        Assert.NotNull(ReadingProgressValidator.ValidateBatch(new ReadingProgressBatchRequest
+        {
+            Changes = new[] { new ReadingProgressBatchEntry { ItemId = "not-a-guid", Percentage = 10 } }
+        }));
+        Assert.NotNull(ReadingProgressValidator.ValidateBatch(new ReadingProgressBatchRequest
+        {
+            Changes = new[] { new ReadingProgressBatchEntry { ItemId = Guid.Empty.ToString("D"), Percentage = 10 } }
+        }));
+        Assert.NotNull(ReadingProgressValidator.ValidateBatch(new ReadingProgressBatchRequest
+        {
+            Changes = new[] { new ReadingProgressBatchEntry { ItemId = "", Percentage = 10 } }
+        }));
+
+        var itemId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+        var duplicateError = ReadingProgressValidator.ValidateBatch(new ReadingProgressBatchRequest
+        {
+            Changes = new[]
+            {
+                NewEntry(itemId, 10),
+                new ReadingProgressBatchEntry
+                {
+                    ItemId = itemId.ToString("D").ToUpperInvariant(),
+                    Percentage = 20
+                }
+            }
+        });
+        Assert.NotNull(duplicateError);
+        Assert.Contains("duplicated", duplicateError);
+    }
+
+    [Fact]
+    public void ValidateBatch_RejectsNullEntryAndInvalidInnerProgress()
+    {
+        Assert.NotNull(ReadingProgressValidator.ValidateBatch(new ReadingProgressBatchRequest
+        {
+            Changes = new ReadingProgressBatchEntry[] { null! }
+        }));
+
+        var error = ReadingProgressValidator.ValidateBatch(new ReadingProgressBatchRequest
+        {
+            Changes = new[] { NewEntry(Guid.NewGuid(), 101) }
+        });
+        Assert.NotNull(error);
+        Assert.StartsWith("changes[0]:", error);
+    }
+
+    private static ReadingProgressBatchEntry NewEntry(Guid itemId, double percentage) => new()
+    {
+        ItemId = itemId.ToString("D"),
+        Percentage = percentage
+    };
 }

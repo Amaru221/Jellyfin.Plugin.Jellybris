@@ -355,6 +355,110 @@ public sealed class ReadingProgressStoreTests
     }
 
     [Fact]
+    public async Task UpsertProgressBatchAsync_AppliesValidEntriesAndReportsConflictsPerItem()
+    {
+        using var db = new SqliteTestDatabase();
+        var clock = new TestClock();
+        var store = new SqliteAnnotationStore(db.DatabasePath, clock.Now);
+        var serverLastReadAt = clock.UtcNow;
+
+        var existing = await store.UpsertProgressAsync(new ReadingProgressRecord
+        {
+            UserId = UserA,
+            ItemId = ItemA,
+            Percentage = 60,
+            Position = "server-cfi",
+            LastReadAt = serverLastReadAt
+        });
+        clock.Advance(TimeSpan.FromMinutes(1));
+
+        var batchTime = clock.UtcNow;
+        var results = await store.UpsertProgressBatchAsync(new[]
+        {
+            new ReadingProgressRecord
+            {
+                UserId = UserA,
+                ItemId = ItemA,
+                Percentage = 10,
+                Position = "stale-cfi",
+                LastReadAt = serverLastReadAt.AddMinutes(-5)
+            },
+            new ReadingProgressRecord
+            {
+                UserId = UserA,
+                ItemId = ItemB,
+                Percentage = 25,
+                Position = "fresh-cfi",
+                LastReadAt = batchTime
+            },
+            new ReadingProgressRecord
+            {
+                UserId = UserB,
+                ItemId = ItemA,
+                Percentage = 80,
+                Position = "other-user-cfi",
+                LastReadAt = batchTime
+            }
+        });
+
+        Assert.Equal(3, results.Count);
+
+        Assert.True(results[0].Conflict);
+        Assert.Equal(existing.Record, results[0].Record);
+        Assert.Equal(1, results[0].Record.Revision);
+        Assert.Equal(60, results[0].Record.Percentage);
+        Assert.Equal("server-cfi", results[0].Record.Position);
+
+        Assert.False(results[1].Conflict);
+        Assert.Equal(25, results[1].Record.Percentage);
+        Assert.Equal("fresh-cfi", results[1].Record.Position);
+        Assert.Equal(batchTime, results[1].Record.LastReadAt);
+        Assert.Equal(batchTime, results[1].Record.UpdatedAt);
+        Assert.Equal(1, results[1].Record.Revision);
+
+        Assert.False(results[2].Conflict);
+        Assert.Equal(UserB, results[2].Record.UserId);
+        Assert.Equal(80, results[2].Record.Percentage);
+        Assert.Equal(batchTime, results[2].Record.UpdatedAt);
+        Assert.Equal(1, results[2].Record.Revision);
+
+        var storedA = await store.GetProgressAsync(UserA, ItemA);
+        Assert.Equal(existing.Record, storedA);
+        Assert.Equal(results[1].Record, await store.GetProgressAsync(UserA, ItemB));
+        Assert.Equal(results[2].Record, await store.GetProgressAsync(UserB, ItemA));
+        Assert.Null(await store.GetProgressAsync(UserB, ItemB));
+
+        clock.Advance(TimeSpan.FromMinutes(1));
+        var secondBatchTime = clock.UtcNow;
+        var update = await store.UpsertProgressBatchAsync(new[]
+        {
+            new ReadingProgressRecord
+            {
+                UserId = UserA,
+                ItemId = ItemB,
+                Percentage = 75,
+                LastReadAt = secondBatchTime
+            }
+        });
+        Assert.False(Assert.Single(update).Conflict);
+        Assert.Equal(2, update[0].Record.Revision);
+        Assert.Equal(secondBatchTime, update[0].Record.UpdatedAt);
+        Assert.Equal(75, (await store.GetProgressAsync(UserA, ItemB))!.Percentage);
+    }
+
+    [Fact]
+    public async Task UpsertProgressBatchAsync_EmptyBatchReturnsEmpty()
+    {
+        using var db = new SqliteTestDatabase();
+        var store = new SqliteAnnotationStore(db.DatabasePath);
+
+        var results = await store.UpsertProgressBatchAsync(Array.Empty<ReadingProgressRecord>());
+
+        Assert.Empty(results);
+        Assert.Null(await store.GetProgressAsync(UserA, ItemA));
+    }
+
+    [Fact]
     public async Task ProgressPersistsAcrossStoreInstancesAndBackups()
     {
         using var db = new SqliteTestDatabase();

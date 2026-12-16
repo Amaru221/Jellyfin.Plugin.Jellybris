@@ -4,6 +4,7 @@ using System.Text.Json;
 using Jellyfin.Plugin.Jellybris.Controllers;
 using Jellyfin.Plugin.Jellybris.Models;
 using Jellyfin.Plugin.Jellybris.Services;
+using Jellyfin.Plugin.Jellybris.Validation;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Library;
 using Microsoft.AspNetCore.Authorization;
@@ -19,6 +20,7 @@ public sealed class ProgressControllerTests
     private static readonly Guid UserA = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private static readonly Guid UserB = Guid.Parse("22222222-2222-2222-2222-222222222222");
     private static readonly Guid AllowedItem = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+    private static readonly Guid AllowedItem2 = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
     private static readonly Guid ForbiddenItem = Guid.Parse("cccccccc-cccc-cccc-cccc-cccccccccccc");
 
     [Fact]
@@ -34,6 +36,8 @@ public sealed class ProgressControllerTests
         Assert.Equal("{itemId}", get.Template);
         var put = GetMethod(nameof(ProgressController.Put)).GetCustomAttribute<HttpPutAttribute>(false)!;
         Assert.Equal("{itemId}", put.Template);
+        var putBatch = GetMethod(nameof(ProgressController.PutBatch)).GetCustomAttribute<HttpPutAttribute>(false)!;
+        Assert.Equal("batch", putBatch.Template);
     }
 
     [Fact]
@@ -183,6 +187,149 @@ public sealed class ProgressControllerTests
     }
 
     [Fact]
+    public async Task PutBatch_AppliesValidItemsAndReportsConflictsPerItem()
+    {
+        using var fixture = new ControllerFixture();
+        var controller = fixture.CreateController(UserA);
+        var serverLastReadAt = fixture.Clock.UtcNow;
+
+        var existing = AssertOk(await controller.Put(
+            AllowedItem.ToString("D"),
+            NewRequest() with
+            {
+                Percentage = 60,
+                Position = "server-cfi",
+                LastReadAt = serverLastReadAt
+            }));
+        fixture.Clock.Advance(TimeSpan.FromMinutes(1));
+        var batchTime = fixture.Clock.UtcNow;
+
+        var response = AssertOk(await controller.PutBatch(new ReadingProgressBatchRequest
+        {
+            Changes = new[]
+            {
+                NewEntry(
+                    AllowedItem,
+                    10,
+                    "stale-cfi",
+                    serverLastReadAt.AddMinutes(-30)),
+                NewEntry(
+                    AllowedItem2,
+                    30,
+                    "fresh-cfi",
+                    batchTime)
+            }
+        }));
+
+        Assert.Equal(1, response.Applied);
+        Assert.Equal(1, response.Conflicts);
+        Assert.Equal(2, response.Results.Count);
+
+        var conflict = response.Results[0];
+        Assert.Equal(AllowedItem.ToString("D"), conflict.ItemId);
+        Assert.True(conflict.Conflict);
+        Assert.Equal(existing, conflict.Progress);
+        Assert.Equal("server-cfi", conflict.Progress.Position);
+
+        var applied = response.Results[1];
+        Assert.Equal(AllowedItem2.ToString("D"), applied.ItemId);
+        Assert.False(applied.Conflict);
+        Assert.Equal(30, applied.Progress.Percentage);
+        Assert.Equal("fresh-cfi", applied.Progress.Position);
+        Assert.Equal(UserA, applied.Progress.UserId);
+        Assert.Equal(batchTime, applied.Progress.LastReadAt);
+        Assert.Equal(batchTime, applied.Progress.UpdatedAt);
+        Assert.Equal(1, applied.Progress.Revision);
+
+        Assert.Equal(existing, ReadingProgressDto.FromRecord(
+            (await fixture.Store.GetProgressAsync(UserA, AllowedItem.ToString("D")))!));
+        Assert.Equal(applied.Progress, ReadingProgressDto.FromRecord(
+            (await fixture.Store.GetProgressAsync(UserA, AllowedItem2.ToString("D")))!));
+        Assert.Null(await fixture.Store.GetProgressAsync(UserB, AllowedItem.ToString("D")));
+        Assert.Null(await fixture.Store.GetProgressAsync(UserB, AllowedItem2.ToString("D")));
+        Assert.Null(await fixture.Store.GetProgressAsync(UserA, ForbiddenItem.ToString("D")));
+    }
+
+    [Fact]
+    public async Task PutBatch_RejectsMissingAuthenticationAndInvalidPayloads()
+    {
+        using var fixture = new ControllerFixture();
+
+        var anonymous = fixture.CreateController(null);
+        await AssertFailure<UnauthorizedResult, ReadingProgressBatchResponse>(
+            anonymous.PutBatch(new ReadingProgressBatchRequest()));
+
+        var controller = fixture.CreateController(UserA);
+        var nullBody = await AssertFailure<BadRequestObjectResult, ReadingProgressBatchResponse>(
+            controller.PutBatch(null));
+        var error = Assert.IsType<ApiErrorResponse>(nullBody.Value);
+        Assert.Equal("validation_error", error.Code);
+
+        await AssertFailure<BadRequestObjectResult, ReadingProgressBatchResponse>(
+            controller.PutBatch(new ReadingProgressBatchRequest { Changes = null! }));
+        await AssertFailure<BadRequestObjectResult, ReadingProgressBatchResponse>(
+            controller.PutBatch(new ReadingProgressBatchRequest
+            {
+                Changes = new[] { new ReadingProgressBatchEntry { ItemId = "not-a-guid", Percentage = 10 } }
+            }));
+        await AssertFailure<BadRequestObjectResult, ReadingProgressBatchResponse>(
+            controller.PutBatch(new ReadingProgressBatchRequest
+            {
+                Changes = new[]
+                {
+                    NewEntry(AllowedItem, 10, "a", null),
+                    NewEntry(AllowedItem, 20, "b", null)
+                }
+            }));
+        await AssertFailure<BadRequestObjectResult, ReadingProgressBatchResponse>(
+            controller.PutBatch(new ReadingProgressBatchRequest
+            {
+                Changes = new[] { NewEntry(AllowedItem, 101, "bad", null) }
+            }));
+
+        var tooMany = Enumerable.Range(0, ReadingProgressValidator.MaxBatchSize + 1)
+            .Select(_ => new ReadingProgressBatchEntry { ItemId = Guid.NewGuid().ToString("D"), Percentage = 1 })
+            .ToArray();
+        await AssertFailure<BadRequestObjectResult, ReadingProgressBatchResponse>(
+            controller.PutBatch(new ReadingProgressBatchRequest { Changes = tooMany }));
+
+        Assert.Null(await fixture.Store.GetProgressAsync(UserA, AllowedItem.ToString("D")));
+    }
+
+    [Fact]
+    public async Task PutBatch_RejectsForbiddenItemWithoutPartialWrites()
+    {
+        using var fixture = new ControllerFixture();
+        var controller = fixture.CreateController(UserA);
+
+        await AssertFailure<ForbidResult, ReadingProgressBatchResponse>(
+            controller.PutBatch(new ReadingProgressBatchRequest
+            {
+                Changes = new[]
+                {
+                    NewEntry(AllowedItem, 15, "allowed", null),
+                    NewEntry(ForbiddenItem, 25, "denied", null)
+                }
+            }));
+
+        Assert.Null(await fixture.Store.GetProgressAsync(UserA, AllowedItem.ToString("D")));
+        Assert.Null(await fixture.Store.GetProgressAsync(UserA, ForbiddenItem.ToString("D")));
+    }
+
+    [Fact]
+    public async Task PutBatch_EmptyBatchReturnsZeroCounts()
+    {
+        using var fixture = new ControllerFixture();
+        var controller = fixture.CreateController(UserA);
+
+        var response = AssertOk(await controller.PutBatch(new ReadingProgressBatchRequest()));
+
+        Assert.Equal(0, response.Applied);
+        Assert.Equal(0, response.Conflicts);
+        Assert.Empty(response.Results);
+    }
+
+    [Fact]
     public async Task Put_WithoutLastReadAtUsesServerClock()
     {
         using var fixture = new ControllerFixture();
@@ -250,7 +397,74 @@ public sealed class ProgressControllerTests
         Assert.Equal(8, request.TotalPages);
         Assert.Equal("Ch", request.ChapterTitle);
         Assert.Equal(DateTimeKind.Utc, request.LastReadAt!.Value.Kind);
+
+        var batchResponse = new ReadingProgressBatchResponse
+        {
+            Applied = 1,
+            Conflicts = 1,
+            Results = new[]
+            {
+                new ReadingProgressBatchResult
+                {
+                    ItemId = AllowedItem.ToString("D"),
+                    Conflict = false,
+                    Progress = dto
+                }
+            }
+        };
+        var batchJson = JsonSerializer.Serialize(
+            batchResponse,
+            new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        using var batchDocument = JsonDocument.Parse(batchJson);
+        Assert.Equal(1, batchDocument.RootElement.GetProperty("applied").GetInt32());
+        Assert.Equal(1, batchDocument.RootElement.GetProperty("conflicts").GetInt32());
+        var resultElement = batchDocument.RootElement.GetProperty("results")[0];
+        Assert.Equal(AllowedItem.ToString("D"), resultElement.GetProperty("itemId").GetString());
+        Assert.False(resultElement.GetProperty("conflict").GetBoolean());
+        Assert.Equal(50, resultElement.GetProperty("progress").GetProperty("percentage").GetDouble());
+
+        var batchRequest = JsonSerializer.Deserialize<ReadingProgressBatchRequest>(
+            """
+            {
+              "changes": [
+                {
+                  "itemId": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+                  "percentage": 12.5,
+                  "position": "cfi",
+                  "isFinished": true,
+                  "lastReadAt": "2026-12-16T10:00:00Z"
+                }
+              ]
+            }
+            """,
+            new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        Assert.NotNull(batchRequest);
+        var entry = Assert.Single(batchRequest.Changes);
+        Assert.Equal(AllowedItem.ToString("D"), entry.ItemId);
+        Assert.Equal(12.5, entry.Percentage);
+        Assert.Equal("cfi", entry.Position);
+        Assert.True(entry.IsFinished);
+        Assert.Equal(DateTimeKind.Utc, entry.LastReadAt!.Value.Kind);
     }
+
+    private static ReadingProgressBatchEntry NewEntry(
+        Guid itemId,
+        double percentage,
+        string position,
+        DateTime? lastReadAt) => new()
+    {
+        ItemId = itemId.ToString("D"),
+        Percentage = percentage,
+        Position = position,
+        CurrentPage = 2,
+        TotalPages = 10,
+        ChapterIndex = 1,
+        ChapterTitle = "Chapter",
+        PageInChapter = 1,
+        TotalPagesInChapter = 3,
+        DeviceId = "batch-device",
+        LastReadAt = lastReadAt
+    };
 
     private static MethodInfo GetMethod(string name) =>
         typeof(ProgressController)
@@ -294,7 +508,9 @@ public sealed class ProgressControllerTests
             Store = new SqliteAnnotationStore(_database.DatabasePath, Clock.Now);
             _libraryManager
                 .Setup(m => m.GetItemById<BaseItem>(It.IsAny<Guid>(), It.IsAny<Guid>()))
-                .Returns((Guid itemId, Guid _) => itemId == AllowedItem ? Mock.Of<BaseItem>() : null);
+                .Returns((Guid itemId, Guid _) => itemId == AllowedItem || itemId == AllowedItem2
+                    ? Mock.Of<BaseItem>()
+                    : null);
         }
 
         public TestClock Clock { get; }

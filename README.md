@@ -21,6 +21,7 @@ Plugin propio de Jellyfin para sincronizar las anotaciones de lectura
 | E4-T11 | Completada | Empaquetado ZIP con checksum, `manifest.json` de repositorio Jellyfin y guía de instalación (`docs/plugin-installation.md`). |
 | E4-T6..T10, E4-T12 | Pendiente | Cliente/sync en Flutter y validación E2E contra Jellyfin 12.4. |
 | E6-T1 | Completada | Sincronización de progreso de lectura en 3 niveles + conflicto `409` (`docs/plugin-progress.md`). |
+| E6-T2 | Completada | Actualización masiva de progreso (`PUT /Jellybris/Progress/batch`, hasta 100 libros, conflictos por elemento) (`docs/plugin-progress.md`). |
 
 ## Estructura
 

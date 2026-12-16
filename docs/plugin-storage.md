@@ -119,6 +119,10 @@ usuarios. La API y el conflicto `409` se documentan en `docs/plugin-progress.md`
   estado actual sin sobrescribirlo; si no, inserta o actualiza con
   `UpdatedAt` del servidor y `Revision` incrementada. `LastReadAt` omitido usa
   el reloj del servidor.
+- `UpsertProgressBatchAsync`: aplica varios registros en una única transacción
+  SQLite con el mismo reloj de servidor; devuelve un resultado por entrada en
+  orden, marcando conflictos individuales sin descartar las escrituras válidas
+  del lote.
 
 ## Concurrencia y recuperación
 
@@ -143,4 +147,5 @@ integridad, y persistencia entre instancias.
 `Jellyfin.Plugin.Jellybris.Tests/ReadingProgressStoreTests.cs` cubre el esquema
 v2, la migración v1→v2 conservando anotaciones, el round-trip de los tres
 niveles, la detección de conflictos por `lastReadAt`, el aislamiento por
-usuario/libro, la persistencia entre instancias y los backups.
+usuario/libro, la persistencia entre instancias, los backups y el lote
+transaccional (`UpsertProgressBatchAsync`) con conflictos por elemento.

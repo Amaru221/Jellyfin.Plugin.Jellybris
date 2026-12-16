@@ -394,9 +394,63 @@ public sealed class SqliteAnnotationStore : IAnnotationStore, IReadingProgressSt
         ArgumentException.ThrowIfNullOrWhiteSpace(progress.ItemId);
         await InitializeAsync(cancellationToken).ConfigureAwait(false);
 
-        var itemId = progress.ItemId.Trim();
         await using var connection = await OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         using var transaction = connection.BeginTransaction();
+        var result = await UpsertProgressInternalAsync(
+            connection,
+            transaction,
+            progress,
+            EnsureUtc(_clock()),
+            cancellationToken).ConfigureAwait(false);
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return result;
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<ReadingProgressWriteResult>> UpsertProgressBatchAsync(
+        IReadOnlyList<ReadingProgressRecord> progressList,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(progressList);
+        if (progressList.Count == 0)
+        {
+            return Array.Empty<ReadingProgressWriteResult>();
+        }
+
+        foreach (var progress in progressList)
+        {
+            ArgumentNullException.ThrowIfNull(progress);
+            ArgumentException.ThrowIfNullOrWhiteSpace(progress.ItemId);
+        }
+
+        await InitializeAsync(cancellationToken).ConfigureAwait(false);
+
+        await using var connection = await OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        using var transaction = connection.BeginTransaction();
+        var now = EnsureUtc(_clock());
+        var results = new List<ReadingProgressWriteResult>(progressList.Count);
+        foreach (var progress in progressList)
+        {
+            results.Add(await UpsertProgressInternalAsync(
+                connection,
+                transaction,
+                progress,
+                now,
+                cancellationToken).ConfigureAwait(false));
+        }
+
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return results;
+    }
+
+    private static async Task<ReadingProgressWriteResult> UpsertProgressInternalAsync(
+        SqliteConnection connection,
+        SqliteTransaction transaction,
+        ReadingProgressRecord progress,
+        DateTime now,
+        CancellationToken cancellationToken)
+    {
+        var itemId = progress.ItemId.Trim();
         var existing = await GetProgressInternalAsync(
             connection,
             transaction,
@@ -404,7 +458,6 @@ public sealed class SqliteAnnotationStore : IAnnotationStore, IReadingProgressSt
             itemId,
             cancellationToken).ConfigureAwait(false);
 
-        var now = EnsureUtc(_clock());
         var incomingLastReadAt = progress.LastReadAt == default
             ? now
             : EnsureUtc(progress.LastReadAt);
@@ -414,7 +467,6 @@ public sealed class SqliteAnnotationStore : IAnnotationStore, IReadingProgressSt
         // client can merge instead of overwriting newer progress.
         if (existing is not null && existing.LastReadAt > incomingLastReadAt)
         {
-            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
             return new ReadingProgressWriteResult(existing, true);
         }
 
@@ -441,7 +493,6 @@ public sealed class SqliteAnnotationStore : IAnnotationStore, IReadingProgressSt
                 .ConfigureAwait(false);
         }
 
-        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         return new ReadingProgressWriteResult(saved, false);
     }
 

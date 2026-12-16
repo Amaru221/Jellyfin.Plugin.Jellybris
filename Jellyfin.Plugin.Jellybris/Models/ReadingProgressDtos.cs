@@ -7,7 +7,7 @@ namespace Jellyfin.Plugin.Jellybris.Models;
 /// for one library item. The route item identifier identifies the book; the
 /// user identifier always comes from the authenticated Jellyfin identity.
 /// </summary>
-public sealed record ReadingProgressUpdateRequest
+public record ReadingProgressUpdateRequest
 {
     /// <summary>
     /// Gets the reading percentage from 0 to 100 (Tier 1, universal).
@@ -76,6 +76,85 @@ public sealed record ReadingProgressUpdateRequest
     /// </summary>
     [JsonPropertyName("lastReadAt")]
     public DateTime? LastReadAt { get; init; }
+}
+
+/// <summary>
+/// One reading progress update inside a batch. It carries the same payload as
+/// the single-item request plus the target library item identifier.
+/// </summary>
+public sealed record ReadingProgressBatchEntry : ReadingProgressUpdateRequest
+{
+    /// <summary>
+    /// Gets the Jellyfin library item identifier (GUID) to update.
+    /// </summary>
+    [JsonPropertyName("itemId")]
+    public string ItemId { get; init; } = string.Empty;
+}
+
+/// <summary>
+/// Request payload to update reading progress for up to 100 library items in a
+/// single offline-first reconciliation call.
+/// </summary>
+public sealed record ReadingProgressBatchRequest
+{
+    /// <summary>
+    /// Gets the progress changes to apply. Item identifiers must be valid,
+    /// non-empty, unique GUIDs within the batch.
+    /// </summary>
+    [JsonPropertyName("changes")]
+    public IReadOnlyList<ReadingProgressBatchEntry> Changes { get; init; } =
+        Array.Empty<ReadingProgressBatchEntry>();
+}
+
+/// <summary>
+/// Per-item outcome of a batch progress update.
+/// </summary>
+public sealed record ReadingProgressBatchResult
+{
+    /// <summary>
+    /// Gets the normalized library item identifier.
+    /// </summary>
+    [JsonPropertyName("itemId")]
+    public string ItemId { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Gets whether the incoming change was rejected as stale. When true,
+    /// <see cref="Progress"/> contains the current server state.
+    /// </summary>
+    [JsonPropertyName("conflict")]
+    public bool Conflict { get; init; }
+
+    /// <summary>
+    /// Gets the saved progress, or the current server progress on conflict.
+    /// </summary>
+    [JsonPropertyName("progress")]
+    public ReadingProgressDto Progress { get; init; } = new();
+}
+
+/// <summary>
+/// Batch progress update response. Conflicts are reported per item without
+/// discarding the valid changes in the same batch.
+/// </summary>
+public sealed record ReadingProgressBatchResponse
+{
+    /// <summary>
+    /// Gets the number of non-conflicting changes saved by the server.
+    /// </summary>
+    [JsonPropertyName("applied")]
+    public int Applied { get; init; }
+
+    /// <summary>
+    /// Gets the number of changes rejected as stale conflicts.
+    /// </summary>
+    [JsonPropertyName("conflicts")]
+    public int Conflicts { get; init; }
+
+    /// <summary>
+    /// Gets the per-item outcomes in the same order as the request changes.
+    /// </summary>
+    [JsonPropertyName("results")]
+    public IReadOnlyList<ReadingProgressBatchResult> Results { get; init; } =
+        Array.Empty<ReadingProgressBatchResult>();
 }
 
 /// <summary>

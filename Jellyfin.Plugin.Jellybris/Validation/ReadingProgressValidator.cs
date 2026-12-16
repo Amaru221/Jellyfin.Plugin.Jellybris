@@ -28,6 +28,11 @@ public static class ReadingProgressValidator
     public const int MaxCounter = 1_000_000;
 
     /// <summary>
+    /// Maximum number of progress entries accepted in one batch request.
+    /// </summary>
+    public const int MaxBatchSize = 100;
+
+    /// <summary>
     /// Validates a reading progress update request.
     /// </summary>
     /// <param name="request">Request payload.</param>
@@ -102,6 +107,60 @@ public static class ReadingProgressValidator
         if (request.LastReadAt is not null && request.LastReadAt.Value == default)
         {
             return "lastReadAt must be a valid timestamp when provided.";
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Validates a batch progress request: non-null array of at most 100
+    /// entries, every entry with a valid unique <c>itemId</c> and valid
+    /// progress fields.
+    /// </summary>
+    /// <param name="request">Batch request payload.</param>
+    /// <returns>An error message, or null when valid.</returns>
+    public static string? ValidateBatch(ReadingProgressBatchRequest? request)
+    {
+        if (request is null)
+        {
+            return "Request body is required.";
+        }
+
+        if (request.Changes is null)
+        {
+            return "changes must be an array.";
+        }
+
+        if (request.Changes.Count > MaxBatchSize)
+        {
+            return $"changes must contain at most {MaxBatchSize} items.";
+        }
+
+        var seenItemIds = new HashSet<Guid>();
+        for (var index = 0; index < request.Changes.Count; index++)
+        {
+            var entry = request.Changes[index];
+            if (entry is null)
+            {
+                return $"changes[{index}]: entry is required.";
+            }
+
+            if (!AnnotationValidator.IsValidGuid(entry.ItemId))
+            {
+                return $"changes[{index}]: itemId must be a valid GUID.";
+            }
+
+            var itemGuid = Guid.Parse(entry.ItemId.Trim());
+            if (!seenItemIds.Add(itemGuid))
+            {
+                return $"changes[{index}]: itemId is duplicated in the batch.";
+            }
+
+            var error = Validate(entry);
+            if (error is not null)
+            {
+                return $"changes[{index}]: {error}";
+            }
         }
 
         return null;

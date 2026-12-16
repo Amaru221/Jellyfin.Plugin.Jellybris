@@ -29,4 +29,17 @@ public interface IReadingProgressStore
     Task<ReadingProgressWriteResult> UpsertProgressAsync(
         ReadingProgressRecord progress,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Creates or updates reading progress for several items in one atomic
+    /// transaction, detecting stale <c>lastReadAt</c> values per item. Stale
+    /// entries return the current server record without discarding valid
+    /// entries in the same batch.
+    /// </summary>
+    /// <param name="progressList">Incoming progress records (unique user/item pairs).</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Results in the same order as <paramref name="progressList"/>.</returns>
+    Task<IReadOnlyList<ReadingProgressWriteResult>> UpsertProgressBatchAsync(
+        IReadOnlyList<ReadingProgressRecord> progressList,
+        CancellationToken cancellationToken = default);
 }
