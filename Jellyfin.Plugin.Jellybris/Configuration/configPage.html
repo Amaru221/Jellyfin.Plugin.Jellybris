@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8" />
+    <title>Jellybris</title>
+</head>
+<body>
+<div id="jellybrisConfigPage" class="page type-interior pluginConfigurationPage" data-role="page">
+    <div data-role="content">
+        <div class="content-primary">
+            <div class="verticalSection">
+                <h1 class="sectionTitle">Jellybris</h1>
+                <p class="fieldDescription">
+                    Estado del plugin, modulos, limites de sincronizacion, timeout de sesiones y diagnostico de la base de datos.
+                </p>
+            </div>
+
+            <div class="verticalSection">
+                <div class="sectionTitleContainer">
+                    <h2 class="sectionTitle">Estado y compatibilidad</h2>
+                    <button id="jbRefresh" type="button" class="raised button-default emby-button">Actualizar</button>
+                </div>
+                <div class="paperList" id="jbStatusCard">
+                    <div class="listItem"><span class="listItemBody">Plugin</span><span id="jbVersion">-</span></div>
+                    <div class="listItem"><span class="listItemBody">Estado</span><span id="jbStatus">-</span></div>
+                    <div class="listItem"><span class="listItemBody">Target ABI / servidor</span><span id="jbAbi">-</span></div>
+                    <div class="listItem"><span class="listItemBody">Runtime .NET</span><span id="jbRuntime">-</span></div>
+                    <div class="listItem"><span class="listItemBody">Compatibilidad</span><span id="jbCompatibility">-</span></div>
+                </div>
+            </div>
+
+            <div class="verticalSection">
+                <div class="sectionTitleContainer">
+                    <h2 class="sectionTitle">Modulos y limites</h2>
+                </div>
+                <div class="paperList">
+                    <label class="listItem"><input id="jbAnnotations" type="checkbox" /><span class="listItemBody">Anotaciones</span></label>
+                    <label class="listItem"><input id="jbProgress" type="checkbox" /><span class="listItemBody">Progreso de lectura</span></label>
+                    <label class="listItem"><input id="jbBlobs" type="checkbox" /><span class="listItemBody">Client Data Blobs (ajustes del lector)</span></label>
+                    <label class="listItem"><input id="jbSessions" type="checkbox" /><span class="listItemBody">Sesiones de lectura</span></label>
+                    <label class="listItem"><input id="jbStatistics" type="checkbox" /><span class="listItemBody">Estadisticas</span></label>
+                </div>
+                <div class="paperList" style="margin-top: 1em;">
+                    <div class="listItem">
+                        <span class="listItemBody">Timeout de inactividad de sesiones (minutos, 1-10080)</span>
+                        <input id="jbTimeout" type="number" min="1" max="10080" step="1" style="max-width: 10em;" />
+                    </div>
+                    <div class="listItem">
+                        <span class="listItemBody">Maximo de cambios de anotaciones por sync (1-500)</span>
+                        <input id="jbMaxAnnotationBatch" type="number" min="1" max="500" step="1" style="max-width: 10em;" />
+                    </div>
+                    <div class="listItem">
+                        <span class="listItemBody">Maximo de entradas por batch de progreso (1-500)</span>
+                        <input id="jbMaxProgressBatch" type="number" min="1" max="500" step="1" style="max-width: 10em;" />
+                    </div>
+                    <div class="listItem">
+                        <span class="listItemBody">Maximo de entradas por batch de blobs (1-500)</span>
+                        <input id="jbMaxBlobBatch" type="number" min="1" max="500" step="1" style="max-width: 10em;" />
+                    </div>
+                    <div class="listItem">
+                        <span class="listItemBody">Maximo de bytes JSON por blob (1024-1048576)</span>
+                        <input id="jbMaxBlobBytes" type="number" min="1024" max="1048576" step="1" style="max-width: 12em;" />
+                    </div>
+                </div>
+                <div style="margin-top: 1em;">
+                    <button id="jbSave" type="button" class="raised button-submit emby-button">Guardar configuracion</button>
+                </div>
+            </div>
+
+            <div class="verticalSection">
+                <div class="sectionTitleContainer">
+                    <h2 class="sectionTitle">Base de datos</h2>
+                </div>
+                <div class="paperList">
+                    <div class="listItem"><span class="listItemBody">Tamano</span><span id="jbDbSize">-</span></div>
+                    <div class="listItem"><span class="listItemBody">Esquema</span><span id="jbDbSchema">-</span></div>
+                    <div class="listItem"><span class="listItemBody">Integridad (PRAGMA integrity_check)</span><span id="jbDbIntegrity">-</span></div>
+                    <div class="listItem"><span class="listItemBody">Registros</span><span id="jbDbCounts">-</span></div>
+                </div>
+                <div style="margin-top: 1em; display: flex; flex-wrap: wrap; gap: 0.5em; align-items: center;">
+                    <button id="jbBackup" type="button" class="raised button-default emby-button">Descargar backup SQLite</button>
+                    <input id="jbRestoreFile" type="file" accept=".db,.sqlite,.sqlite3,application/octet-stream" />
+                    <button id="jbRestore" type="button" class="raised button-delete emby-button">Restaurar backup</button>
+                </div>
+                <p class="fieldDescription">
+                    El backup es una copia consistente de SQLite. La restauracion valida integridad y version de esquema antes de reemplazar la base de datos.
+                </p>
+            </div>
+
+            <div id="jbMessage" class="fieldDescription" style="margin-top: 1em; font-weight: 600;"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    'use strict';
+
+    function pick(obj, camel, pascal) {
+        if (!obj) return undefined;
+        if (obj[camel] !== undefined) return obj[camel];
+        return obj[pascal];
+    }
+
+    function apiUrl(path) {
+        return window.ApiClient.getUrl('Jellybris/Admin/' + path);
+    }
+
+    function setMessage(text, isError) {
+        var el = document.getElementById('jbMessage');
+        if (!el) return;
+        el.textContent = text || '';
+        el.style.color = isError ? '#c62828' : '#2e7d32';
+    }
+
+    function setText(id, value) {
+        var el = document.getElementById(id);
+        if (el) el.textContent = value === undefined || value === null ? '-' : String(value);
+    }
+
+    function setChecked(id, value) {
+        var el = document.getElementById(id);
+        if (el) el.checked = value === true;
+    }
+
+    function setValue(id, value) {
+        var el = document.getElementById(id);
+        if (el) el.value = value === undefined || value === null ? '' : String(value);
+    }
+
+    function formatBytes(bytes) {
+        var value = Number(bytes || 0);
+        if (value < 1024) return value + ' B';
+        if (value < 1024 * 1024) return (value / 1024).toFixed(1) + ' KiB';
+        return (value / (1024 * 1024)).toFixed(2) + ' MiB';
+    }
+
+    function render(status) {
+        var config = pick(status, 'configuration', 'Configuration') || {};
+        var limits = pick(status, 'limits', 'Limits') || {};
+        var db = pick(status, 'database', 'Database') || {};
+
+        setText('jbVersion', pick(status, 'pluginVersion', 'PluginVersion') + ' (' + pick(status, 'pluginName', 'PluginName') + ')');
+        setText('jbStatus', pick(status, 'status', 'Status'));
+        setText('jbAbi', (pick(status, 'targetAbi', 'TargetAbi') || '-') + ' | Jellyfin ' + (pick(status, 'minServerVersion', 'MinServerVersion') || '?') + ' - ' + (pick(status, 'maxServerVersion', 'MaxServerVersion') || '?') + ' | probado ' + (pick(status, 'testedServerVersion', 'TestedServerVersion') || '?'));
+        setText('jbRuntime', pick(status, 'runtimeVersion', 'RuntimeVersion'));
+        setText('jbCompatibility', pick(status, 'compatibilityNote', 'CompatibilityNote'));
+
+        setChecked('jbAnnotations', pick(config, 'annotationsEnabled', 'AnnotationsEnabled'));
+        setChecked('jbProgress', pick(config, 'readingProgressEnabled', 'ReadingProgressEnabled'));
+        setChecked('jbBlobs', pick(config, 'clientDataBlobsEnabled', 'ClientDataBlobsEnabled'));
+        setChecked('jbSessions', pick(config, 'readingSessionsEnabled', 'ReadingSessionsEnabled'));
+        setChecked('jbStatistics', pick(config, 'statisticsEnabled', 'StatisticsEnabled'));
+        setValue('jbTimeout', pick(config, 'inactiveSessionTimeoutMinutes', 'InactiveSessionTimeoutMinutes'));
+        setValue('jbMaxAnnotationBatch', pick(config, 'maxAnnotationChangesPerSync', 'MaxAnnotationChangesPerSync'));
+        setValue('jbMaxProgressBatch', pick(config, 'maxProgressBatchSize', 'MaxProgressBatchSize'));
+        setValue('jbMaxBlobBatch', pick(config, 'maxBlobBatchSize', 'MaxBlobBatchSize'));
+        setValue('jbMaxBlobBytes', pick(config, 'maxBlobBytes', 'MaxBlobBytes'));
+
+        var totalBytes = pick(db, 'totalSizeBytes', 'TotalSizeBytes');
+        setText('jbDbSize', formatBytes(totalBytes) + ' (BD ' + formatBytes(pick(db, 'databaseSizeBytes', 'DatabaseSizeBytes')) + ', WAL ' + formatBytes(pick(db, 'walSizeBytes', 'WalSizeBytes')) + ')');
+        setText('jbDbSchema', 'v' + pick(db, 'schemaVersion', 'SchemaVersion') + ' / actual v' + pick(db, 'currentSchemaVersion', 'CurrentSchemaVersion'));
+        setText('jbDbIntegrity', pick(db, 'integrityOk', 'IntegrityOk') ? 'OK' : 'ERROR');
+        setText('jbDbCounts',
+            'Anotaciones: ' + (pick(db, 'annotationsCount', 'AnnotationsCount') || 0) +
+            ' | Progreso: ' + (pick(db, 'readingProgressCount', 'ReadingProgressCount') || 0) +
+            ' | Blobs: ' + (pick(db, 'clientDataBlobsCount', 'ClientDataBlobsCount') || 0) +
+            ' | Sesiones: ' + (pick(db, 'readingSessionsCount', 'ReadingSessionsCount') || 0) +
+            ' (activas: ' + (pick(db, 'activeReadingSessionsCount', 'ActiveReadingSessionsCount') || 0) + ')');
+    }
+
+    async function loadStatus() {
+        try {
+            var status = await window.ApiClient.ajax({
+                type: 'GET',
+                url: apiUrl('Status'),
+                dataType: 'json'
+            });
+            render(status);
+            return status;
+        } catch (error) {
+            setMessage('Error cargando el estado: ' + (error && error.message ? error.message : error), true);
+            return null;
+        }
+    }
+
+    async function saveConfiguration() {
+        var body = {
+            AnnotationsEnabled: document.getElementById('jbAnnotations').checked,
+            ReadingProgressEnabled: document.getElementById('jbProgress').checked,
+            ClientDataBlobsEnabled: document.getElementById('jbBlobs').checked,
+            ReadingSessionsEnabled: document.getElementById('jbSessions').checked,
+            StatisticsEnabled: document.getElementById('jbStatistics').checked,
+            InactiveSessionTimeoutMinutes: parseInt(document.getElementById('jbTimeout').value, 10),
+            MaxAnnotationChangesPerSync: parseInt(document.getElementById('jbMaxAnnotationBatch').value, 10),
+            MaxProgressBatchSize: parseInt(document.getElementById('jbMaxProgressBatch').value, 10),
+            MaxBlobBatchSize: parseInt(document.getElementById('jbMaxBlobBatch').value, 10),
+            MaxBlobBytes: parseInt(document.getElementById('jbMaxBlobBytes').value, 10)
+        };
+        try {
+            var status = await window.ApiClient.ajax({
+                type: 'PUT',
+                url: apiUrl('Configuration'),
+                data: JSON.stringify(body),
+                contentType: 'application/json',
+                dataType: 'json'
+            });
+            render(status);
+            setMessage('Configuracion guardada.', false);
+        } catch (error) {
+            setMessage('No se pudo guardar la configuracion: ' + (error && error.message ? error.message : error), true);
+        }
+    }
+
+    async function downloadBackup() {
+        try {
+            setMessage('Generando backup...', false);
+            var backup = await window.ApiClient.ajax({
+                type: 'GET',
+                url: apiUrl('Backup'),
+                dataType: 'json'
+            });
+            var base64 = pick(backup, 'contentBase64', 'ContentBase64') || '';
+            var binary = atob(base64);
+            var bytes = new Uint8Array(binary.length);
+            for (var i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+            var blob = new Blob([bytes], { type: 'application/octet-stream' });
+            var url = URL.createObjectURL(blob);
+            var link = document.createElement('a');
+            link.href = url;
+            link.download = pick(backup, 'fileName', 'FileName') || 'jellybris-backup.db';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+            setMessage('Backup descargado (' + (pick(backup, 'sizeBytes', 'SizeBytes') || 0) + ' bytes, SHA-256 ' + (pick(backup, 'sha256', 'Sha256') || '') + ').', false);
+        } catch (error) {
+            setMessage('No se pudo crear el backup: ' + (error && error.message ? error.message : error), true);
+        }
+    }
+
+    async function restoreBackup() {
+        var input = document.getElementById('jbRestoreFile');
+        var file = input && input.files && input.files[0];
+        if (!file) {
+            setMessage('Elige primero un archivo de backup SQLite.', true);
+            return;
+        }
+        if (!window.confirm('Restaurar este backup reemplaza la base de datos actual de Jellybris. Continuar?')) {
+            return;
+        }
+        var reader = new FileReader();
+        reader.onload = async function () {
+            try {
+                setMessage('Restaurando backup...', false);
+                var bytes = new Uint8Array(reader.result);
+                var binary = '';
+                for (var i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+                var result = await window.ApiClient.ajax({
+                    type: 'POST',
+                    url: apiUrl('Restore'),
+                    data: JSON.stringify({ ContentBase64: btoa(binary) }),
+                    contentType: 'application/json',
+                    dataType: 'json'
+                });
+                await loadStatus();
+                setMessage('Backup restaurado correctamente (SHA-256 ' + (pick(result, 'sha256', 'Sha256') || '') + ').', false);
+                input.value = '';
+            } catch (error) {
+                setMessage('No se pudo restaurar el backup: ' + (error && error.message ? error.message : error), true);
+            }
+        };
+        reader.onerror = function () {
+            setMessage('No se pudo leer el archivo seleccionado.', true);
+        };
+        reader.readAsArrayBuffer(file);
+    }
+
+    function init() {
+        var bind = function (id, handler) {
+            var el = document.getElementById(id);
+            if (el) el.addEventListener('click', handler);
+        };
+        bind('jbRefresh', function () { loadStatus(); });
+        bind('jbSave', saveConfiguration);
+        bind('jbBackup', downloadBackup);
+        bind('jbRestore', restoreBackup);
+        loadStatus();
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+    } else {
+        init();
+    }
+})();
+</script>
+</body>
+</html>

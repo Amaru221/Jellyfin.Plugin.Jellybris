@@ -88,7 +88,7 @@ $manifestItem = [ordered]@{
     versions    = @(
         [ordered]@{
             version    = $version
-            changelog  = "Release $version del plugin Jellybris: anotaciones, progreso de lectura en 3 niveles y por lotes con conflicto 409, blobs JSON opacos (incluido blob global reservado para ajustes del lector), sesiones de lectura con cierre automatico por inactividad, estadisticas por usuario, SQLite v4 y empaquetado."
+            changelog  = "Release $version del plugin Jellybris: anotaciones, progreso de lectura en 3 niveles y por lotes con conflicto 409, blobs JSON opacos (incluido blob global reservado para ajustes del lector), sesiones de lectura con cierre automatico por inactividad, estadisticas por usuario, panel de administracion en el dashboard (estado/version/ABI, modulos, limites, timeout, backup/restore y diagnostico SQLite), SQLite v4 y empaquetado."
             targetAbi  = $targetAbi
             sourceUrl  = "https://github.com/Amaru221/Jellyfin.Plugin.Jellybris/releases/download/v$version/$zipFileName"
             checksum   = $md5

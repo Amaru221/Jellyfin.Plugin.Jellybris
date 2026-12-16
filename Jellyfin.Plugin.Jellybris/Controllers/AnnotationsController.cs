@@ -5,6 +5,7 @@ using Jellyfin.Plugin.Jellybris.Validation;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Library;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 
@@ -25,6 +26,7 @@ public sealed class AnnotationsController : ControllerBase
     private readonly IAnnotationStore _store;
     private readonly ILibraryManager _libraryManager;
     private readonly ILogger<AnnotationsController> _logger;
+    private readonly PluginConfigurationStore _configuration;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="AnnotationsController"/> class.
@@ -32,14 +34,33 @@ public sealed class AnnotationsController : ControllerBase
     /// <param name="store">Persistent annotation store.</param>
     /// <param name="libraryManager">Jellyfin library manager used for item access checks.</param>
     /// <param name="logger">Logger.</param>
+    /// <param name="configurationStore">Optional plugin configuration store (defaults to live config).</param>
     public AnnotationsController(
         IAnnotationStore store,
         ILibraryManager libraryManager,
-        ILogger<AnnotationsController> logger)
+        ILogger<AnnotationsController> logger,
+        PluginConfigurationStore? configurationStore = null)
     {
         _store = store;
         _libraryManager = libraryManager;
         _logger = logger;
+        _configuration = configurationStore ?? new PluginConfigurationStore();
+    }
+
+    private ObjectResult? ModuleDisabled()
+    {
+        if (_configuration.GetConfiguration().AnnotationsEnabled)
+        {
+            return null;
+        }
+
+        return StatusCode(
+            StatusCodes.Status503ServiceUnavailable,
+            new ApiErrorResponse
+            {
+                Code = "module_disabled",
+                Message = "Jellybris annotations module is disabled in the plugin configuration."
+            });
     }
 
     /// <summary>
@@ -58,6 +79,12 @@ public sealed class AnnotationsController : ControllerBase
         if (!TryGetAuthenticatedUserId(out var userId))
         {
             return Unauthorized();
+        }
+
+        var disabled = ModuleDisabled();
+        if (disabled is not null)
+        {
+            return disabled;
         }
 
         if (!TryParseItemId(itemId, out var itemGuid))
@@ -94,6 +121,12 @@ public sealed class AnnotationsController : ControllerBase
             return Unauthorized();
         }
 
+        var disabled = ModuleDisabled();
+        if (disabled is not null)
+        {
+            return disabled;
+        }
+
         var validationError = AnnotationValidator.ValidateUpsertRequest(request);
         if (validationError is not null)
         {
@@ -126,6 +159,12 @@ public sealed class AnnotationsController : ControllerBase
         if (!TryGetAuthenticatedUserId(out var userId))
         {
             return Unauthorized();
+        }
+
+        var disabled = ModuleDisabled();
+        if (disabled is not null)
+        {
+            return disabled;
         }
 
         if (!AnnotationValidator.IsValidGuid(id))
@@ -191,6 +230,12 @@ public sealed class AnnotationsController : ControllerBase
             return Unauthorized();
         }
 
+        var disabled = ModuleDisabled();
+        if (disabled is not null)
+        {
+            return disabled;
+        }
+
         if (!AnnotationValidator.IsValidGuid(id))
         {
             return BadRequestError("id is required and must be a valid UUID.");
@@ -229,7 +274,16 @@ public sealed class AnnotationsController : ControllerBase
             return Unauthorized();
         }
 
-        var validationError = AnnotationValidator.ValidateSyncRequest(request);
+        var disabled = ModuleDisabled();
+        if (disabled is not null)
+        {
+            return disabled;
+        }
+
+        var configuration = _configuration.GetConfiguration();
+        var validationError = AnnotationValidator.ValidateSyncRequest(
+            request,
+            configuration.GetEffectiveMaxAnnotationChangesPerSync());
         if (validationError is not null)
         {
             return BadRequestError(validationError);

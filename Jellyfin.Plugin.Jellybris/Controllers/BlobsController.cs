@@ -29,18 +29,38 @@ public sealed class BlobsController : ControllerBase
 
     private readonly IClientDataBlobStore _store;
     private readonly ILibraryManager _libraryManager;
+    private readonly PluginConfigurationStore _configuration;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="BlobsController"/> class.
     /// </summary>
     /// <param name="store">Persistent client data blob store.</param>
     /// <param name="libraryManager">Jellyfin library manager used for item access checks.</param>
+    /// <param name="configurationStore">Optional plugin configuration store (defaults to live config).</param>
     public BlobsController(
         IClientDataBlobStore store,
-        ILibraryManager libraryManager)
+        ILibraryManager libraryManager,
+        PluginConfigurationStore? configurationStore = null)
     {
         _store = store;
         _libraryManager = libraryManager;
+        _configuration = configurationStore ?? new PluginConfigurationStore();
+    }
+
+    private ObjectResult? ModuleDisabled()
+    {
+        if (_configuration.GetConfiguration().ClientDataBlobsEnabled)
+        {
+            return null;
+        }
+
+        return StatusCode(
+            StatusCodes.Status503ServiceUnavailable,
+            new ApiErrorResponse
+            {
+                Code = "module_disabled",
+                Message = "Jellybris client data blobs module is disabled in the plugin configuration."
+            });
     }
 
     /// <summary>
@@ -57,6 +77,12 @@ public sealed class BlobsController : ControllerBase
         if (!TryGetAuthenticatedUserId(out var userId))
         {
             return Unauthorized();
+        }
+
+        var disabled = ModuleDisabled();
+        if (disabled is not null)
+        {
+            return disabled;
         }
 
         if (!TryParseItemId(itemId, out var itemGuid))
@@ -104,12 +130,21 @@ public sealed class BlobsController : ControllerBase
             return Unauthorized();
         }
 
+        var disabled = ModuleDisabled();
+        if (disabled is not null)
+        {
+            return disabled;
+        }
+
         if (!TryParseItemId(itemId, out var itemGuid))
         {
             return BadRequestError("itemId must be a valid GUID.");
         }
 
-        var validationError = ClientDataBlobValidator.Validate(request);
+        var configuration = _configuration.GetConfiguration();
+        var validationError = ClientDataBlobValidator.Validate(
+            request,
+            configuration.GetEffectiveMaxBlobBytes());
         if (validationError is not null)
         {
             return BadRequestError(validationError);
@@ -150,7 +185,17 @@ public sealed class BlobsController : ControllerBase
             return Unauthorized();
         }
 
-        var validationError = ClientDataBlobValidator.ValidateBatch(request);
+        var disabled = ModuleDisabled();
+        if (disabled is not null)
+        {
+            return disabled;
+        }
+
+        var configuration = _configuration.GetConfiguration();
+        var validationError = ClientDataBlobValidator.ValidateBatch(
+            request,
+            configuration.GetEffectiveMaxBlobBatchSize(),
+            configuration.GetEffectiveMaxBlobBytes());
         if (validationError is not null)
         {
             return BadRequestError(validationError);

@@ -13,7 +13,8 @@ public sealed class SqliteAnnotationStore :
     IAnnotationStore,
     IReadingProgressStore,
     IClientDataBlobStore,
-    IReadingSessionStore
+    IReadingSessionStore,
+    IAdminStore
 {
     /// <summary>
     /// Current schema version stored in SQLite's <c>user_version</c> pragma.
@@ -949,6 +950,149 @@ public sealed class SqliteAnnotationStore :
         command.CommandText = "PRAGMA integrity_check;";
         var result = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) as string;
         return string.Equals(result, "ok", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <inheritdoc />
+    public async Task<AdminDatabaseDiagnosticsDto> GetDatabaseDiagnosticsAsync(
+        CancellationToken cancellationToken = default)
+    {
+        await InitializeAsync(cancellationToken).ConfigureAwait(false);
+
+        await using var connection = await OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        var schemaVersion = await GetUserVersionAsync(connection, cancellationToken).ConfigureAwait(false);
+        var integrityOk = await CheckIntegrityInternalAsync(connection, cancellationToken).ConfigureAwait(false);
+        var diagnostics = new AdminDatabaseDiagnosticsDto
+        {
+            DatabaseSizeBytes = GetFileSize(_databasePath),
+            WalSizeBytes = GetFileSize(_databasePath + "-wal"),
+            ShmSizeBytes = GetFileSize(_databasePath + "-shm"),
+            SchemaVersion = schemaVersion,
+            CurrentSchemaVersion = CurrentSchemaVersion,
+            IntegrityOk = integrityOk,
+            AnnotationsCount = await CountRowsAsync(connection, "Annotations", cancellationToken)
+                .ConfigureAwait(false),
+            ReadingProgressCount = await CountRowsAsync(connection, "ReadingProgress", cancellationToken)
+                .ConfigureAwait(false),
+            ClientDataBlobsCount = await CountRowsAsync(connection, "ClientDataBlobs", cancellationToken)
+                .ConfigureAwait(false),
+            ReadingSessionsCount = await CountRowsAsync(connection, "ReadingSessions", cancellationToken)
+                .ConfigureAwait(false),
+            ActiveReadingSessionsCount = await CountActiveSessionsAsync(connection, cancellationToken)
+                .ConfigureAwait(false)
+        };
+        return diagnostics;
+    }
+
+    /// <inheritdoc />
+    public async Task RestoreBackupAsync(
+        string sourcePath,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sourcePath);
+        var fullSource = Path.GetFullPath(sourcePath);
+        if (string.Equals(fullSource, _databasePath, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("Backup source must differ from the live database path.");
+        }
+
+        if (!File.Exists(fullSource))
+        {
+            throw new InvalidDataException("Backup file does not exist.");
+        }
+
+        int sourceVersion;
+        try
+        {
+            var sourceBuilder = new SqliteConnectionStringBuilder
+            {
+                DataSource = fullSource,
+                Mode = SqliteOpenMode.ReadOnly,
+                Pooling = false
+            };
+
+            await using var source = new SqliteConnection(sourceBuilder.ToString());
+            await source.OpenAsync(cancellationToken).ConfigureAwait(false);
+            if (!await CheckIntegrityInternalAsync(source, cancellationToken).ConfigureAwait(false))
+            {
+                throw new InvalidDataException("Backup integrity check failed.");
+            }
+
+            sourceVersion = await GetUserVersionAsync(source, cancellationToken).ConfigureAwait(false);
+            if (sourceVersion <= 0)
+            {
+                throw new InvalidDataException("Backup does not contain a Jellybris database schema.");
+            }
+
+            if (sourceVersion > CurrentSchemaVersion)
+            {
+                throw new InvalidDataException(
+                    $"Backup schema version {sourceVersion} is newer than supported version {CurrentSchemaVersion}.");
+            }
+
+            await InitializeAsync(cancellationToken).ConfigureAwait(false);
+            await using (var destination = await OpenConnectionAsync(cancellationToken).ConfigureAwait(false))
+            {
+                source.BackupDatabase(destination);
+            }
+        }
+        catch (SqliteException exception)
+        {
+            throw new InvalidDataException("Backup is not a valid SQLite database.", exception);
+        }
+
+        SqliteConnection.ClearAllPools();
+        if (sourceVersion < CurrentSchemaVersion)
+        {
+            _initialized = false;
+            await InitializeAsync(cancellationToken).ConfigureAwait(false);
+        }
+        else
+        {
+            _initialized = true;
+        }
+    }
+
+    private static async Task<bool> CheckIntegrityInternalAsync(
+        SqliteConnection connection,
+        CancellationToken cancellationToken)
+    {
+        await using var command = connection.CreateCommand();
+        command.CommandText = "PRAGMA integrity_check;";
+        var result = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) as string;
+        return string.Equals(result, "ok", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static async Task<int> CountRowsAsync(
+        SqliteConnection connection,
+        string tableName,
+        CancellationToken cancellationToken)
+    {
+        await using var command = connection.CreateCommand();
+        command.CommandText = $"SELECT COUNT(*) FROM {tableName};";
+        var value = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+        return Convert.ToInt32(value, CultureInfo.InvariantCulture);
+    }
+
+    private static async Task<int> CountActiveSessionsAsync(
+        SqliteConnection connection,
+        CancellationToken cancellationToken)
+    {
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT COUNT(*) FROM ReadingSessions WHERE LOWER(Status) = 'active';";
+        var value = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+        return Convert.ToInt32(value, CultureInfo.InvariantCulture);
+    }
+
+    private static long GetFileSize(string path)
+    {
+        try
+        {
+            return File.Exists(path) ? new FileInfo(path).Length : 0;
+        }
+        catch
+        {
+            return 0;
+        }
     }
 
     private async Task<SqliteConnection> OpenConnectionAsync(CancellationToken cancellationToken)

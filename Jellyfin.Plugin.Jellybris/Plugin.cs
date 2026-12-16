@@ -1,6 +1,7 @@
 using Jellyfin.Plugin.Jellybris.Configuration;
 using MediaBrowser.Common.Configuration;
 using MediaBrowser.Common.Plugins;
+using MediaBrowser.Model.Plugins;
 using MediaBrowser.Model.Serialization;
 
 namespace Jellyfin.Plugin.Jellybris;
@@ -8,7 +9,7 @@ namespace Jellyfin.Plugin.Jellybris;
 /// <summary>
 /// Main plugin entry point for Jellybris annotation synchronization.
 /// </summary>
-public class Plugin : BasePlugin<PluginConfiguration>
+public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
 {
     /// <summary>
     /// Stable plugin display name.
@@ -23,7 +24,7 @@ public class Plugin : BasePlugin<PluginConfiguration>
     /// <summary>
     /// Plugin semantic version (four-part Jellyfin format).
     /// </summary>
-    public static readonly Version PluginVersion = new(0, 2, 1, 0);
+    public static readonly Version PluginVersion = new(0, 2, 2, 0);
 
     /// <summary>
     /// Initializes a new instance of the <see cref="Plugin"/> class.
@@ -50,4 +51,24 @@ public class Plugin : BasePlugin<PluginConfiguration>
     /// <inheritdoc />
     public override string Description =>
         "Sincroniza entre dispositivos las anotaciones, el progreso de lectura, los datos del cliente y las sesiones de lectura de Jellybris mediante Jellyfin.";
+
+    /// <summary>
+    /// Embedded dashboard configuration/diagnostics page name.
+    /// </summary>
+    public const string ConfigurationPageResource =
+        "Jellyfin.Plugin.Jellybris.Configuration.configPage.html";
+
+    /// <inheritdoc />
+    public IEnumerable<PluginPageInfo> GetPages()
+    {
+        return new[]
+        {
+            new PluginPageInfo
+            {
+                Name = PluginName,
+                DisplayName = PluginName,
+                EmbeddedResourcePath = ConfigurationPageResource
+            }
+        };
+    }
 }

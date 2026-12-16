@@ -29,6 +29,7 @@ estadísticas de lectura.
 | E6-T4 | Completada | Sesiones de lectura (`POST /Jellybris/Sessions/start`, `/{sessionId}/heartbeat`, `/{sessionId}/end`) y tarea programada de Jellyfin que cierra inactivas según timeout configurable (30 min por defecto) (`docs/plugin-sessions.md`). |
 | E6-T5 | Completada | Estadísticas de lectura por usuario (`GET /Jellybris/Statistics`): tiempo total, sesiones, libros terminados, media diaria, rachas actual/más larga, desglose de 30 días y tiempo por libro (`docs/plugin-statistics.md`). |
 | E7-T5 (plugin) | Completada | Blob global reservado (`6a8a7f1e-4b1c-4c3c-9a3a-6a8a7f1e4b1c`) accesible sin ítem de biblioteca para sincronizar ajustes globales del lector. |
+| E7-T6 (plugin) | Completada | Panel de administración en el dashboard (`IHasWebPages` + `configPage.html`) y API `/Jellybris/Admin` solo administradores: estado/versión/ABI, activación de módulos, límites, timeout de sesiones, backup/restore SQLite validado y diagnóstico de tamaño/esquema/integridad/recuentos (`docs/plugin-admin.md`). |
 
 ## Estructura
 
@@ -63,7 +64,7 @@ https://raw.githubusercontent.com/Amaru221/Jellyfin.Plugin.Jellybris/main/manife
 
 3. Guardar y refrescar el catálogo de plugins.
 4. Buscar **`Jellybris`** en el buscador/catálogo de complementos. Debe
-   aparecer como **Jellybris** versión **`0.2.1.0`**, categoría **General**
+   aparecer como **Jellybris** versión **`0.2.2.0`**, categoría **General**
    (requiere **Jellyfin 12.x**).
 5. Instalar el plugin y reiniciar Jellyfin cuando lo solicite.
 

@@ -51,6 +51,12 @@ public sealed class PluginServiceRegistratorTests
         Assert.Equal(ServiceLifetime.Singleton, progressDescriptor.Lifetime);
         var blobDescriptor = Assert.Single(services, d => d.ServiceType == typeof(IClientDataBlobStore));
         Assert.Equal(ServiceLifetime.Singleton, blobDescriptor.Lifetime);
+        var adminDescriptor = Assert.Single(services, d => d.ServiceType == typeof(IAdminStore));
+        Assert.Equal(ServiceLifetime.Singleton, adminDescriptor.Lifetime);
+        var configurationDescriptor = Assert.Single(
+            services,
+            d => d.ServiceType == typeof(PluginConfigurationStore));
+        Assert.Equal(ServiceLifetime.Singleton, configurationDescriptor.Lifetime);
         var sessionDescriptor = Assert.Single(services, d => d.ServiceType == typeof(IReadingSessionStore));
         Assert.Equal(ServiceLifetime.Singleton, sessionDescriptor.Lifetime);
         var timeoutDescriptor = Assert.Single(
@@ -70,10 +76,13 @@ public sealed class PluginServiceRegistratorTests
             provider.GetRequiredService<IReadingProgressStore>());
         var blobStore = Assert.IsType<SqliteAnnotationStore>(
             provider.GetRequiredService<IClientDataBlobStore>());
+        var adminStore = Assert.IsType<SqliteAnnotationStore>(
+            provider.GetRequiredService<IAdminStore>());
         var sessionStore = Assert.IsType<SqliteAnnotationStore>(
             provider.GetRequiredService<IReadingSessionStore>());
         Assert.Same(store, progressStore);
         Assert.Same(store, blobStore);
+        Assert.Same(store, adminStore);
         Assert.Same(store, sessionStore);
         var task = Assert.IsType<CloseInactiveReadingSessionsTask>(
             provider.GetRequiredService<IScheduledTask>());

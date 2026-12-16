@@ -23,18 +23,38 @@ public sealed class SessionsController : ControllerBase
 
     private readonly IReadingSessionStore _store;
     private readonly ILibraryManager _libraryManager;
+    private readonly PluginConfigurationStore _configuration;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SessionsController"/> class.
     /// </summary>
     /// <param name="store">Persistent reading session store.</param>
     /// <param name="libraryManager">Jellyfin library manager used for item access checks.</param>
+    /// <param name="configurationStore">Optional plugin configuration store (defaults to live config).</param>
     public SessionsController(
         IReadingSessionStore store,
-        ILibraryManager libraryManager)
+        ILibraryManager libraryManager,
+        PluginConfigurationStore? configurationStore = null)
     {
         _store = store;
         _libraryManager = libraryManager;
+        _configuration = configurationStore ?? new PluginConfigurationStore();
+    }
+
+    private ObjectResult? ModuleDisabled()
+    {
+        if (_configuration.GetConfiguration().ReadingSessionsEnabled)
+        {
+            return null;
+        }
+
+        return StatusCode(
+            StatusCodes.Status503ServiceUnavailable,
+            new ApiErrorResponse
+            {
+                Code = "module_disabled",
+                Message = "Jellybris reading sessions module is disabled in the plugin configuration."
+            });
     }
 
     /// <summary>
@@ -51,6 +71,12 @@ public sealed class SessionsController : ControllerBase
         if (!TryGetAuthenticatedUserId(out var userId))
         {
             return Unauthorized();
+        }
+
+        var disabled = ModuleDisabled();
+        if (disabled is not null)
+        {
+            return disabled;
         }
 
         var validationError = ReadingSessionValidator.ValidateStart(request);
@@ -89,6 +115,12 @@ public sealed class SessionsController : ControllerBase
         if (!TryGetAuthenticatedUserId(out var userId))
         {
             return Unauthorized();
+        }
+
+        var disabled = ModuleDisabled();
+        if (disabled is not null)
+        {
+            return disabled;
         }
 
         if (!TryParseSessionId(sessionId, out var sessionGuid))
@@ -139,6 +171,12 @@ public sealed class SessionsController : ControllerBase
         if (!TryGetAuthenticatedUserId(out var userId))
         {
             return Unauthorized();
+        }
+
+        var disabled = ModuleDisabled();
+        if (disabled is not null)
+        {
+            return disabled;
         }
 
         if (!TryParseSessionId(sessionId, out var sessionGuid))

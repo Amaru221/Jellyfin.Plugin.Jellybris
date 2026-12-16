@@ -30,8 +30,9 @@ public static class ClientDataBlobValidator
     /// Validates a client data blob update request.
     /// </summary>
     /// <param name="request">Request payload.</param>
+    /// <param name="maxBlobBytes">Optional configured limit overriding <see cref="MaxBlobBytes"/>.</param>
     /// <returns>An error message, or null when valid.</returns>
-    public static string? Validate(ClientDataBlobUpdateRequest? request)
+    public static string? Validate(ClientDataBlobUpdateRequest? request, int? maxBlobBytes = null)
     {
         if (request is null)
         {
@@ -44,10 +45,11 @@ public static class ClientDataBlobValidator
             return "data is required and must be a non-null JSON value.";
         }
 
+        var limit = maxBlobBytes is > 0 ? maxBlobBytes.Value : MaxBlobBytes;
         var rawJson = request.Data.Value.GetRawText();
-        if (Encoding.UTF8.GetByteCount(rawJson) > MaxBlobBytes)
+        if (Encoding.UTF8.GetByteCount(rawJson) > limit)
         {
-            return $"data must be at most {MaxBlobBytes} UTF-8 bytes.";
+            return $"data must be at most {limit} UTF-8 bytes.";
         }
 
         var deviceId = request.DeviceId?.Trim() ?? string.Empty;
@@ -75,8 +77,13 @@ public static class ClientDataBlobValidator
     /// blob fields.
     /// </summary>
     /// <param name="request">Batch request payload.</param>
+    /// <param name="maxBatchSize">Optional configured limit overriding <see cref="MaxBatchSize"/>.</param>
+    /// <param name="maxBlobBytes">Optional configured limit overriding <see cref="MaxBlobBytes"/>.</param>
     /// <returns>An error message, or null when valid.</returns>
-    public static string? ValidateBatch(ClientDataBlobBatchRequest? request)
+    public static string? ValidateBatch(
+        ClientDataBlobBatchRequest? request,
+        int? maxBatchSize = null,
+        int? maxBlobBytes = null)
     {
         if (request is null)
         {
@@ -88,9 +95,10 @@ public static class ClientDataBlobValidator
             return "changes must be an array.";
         }
 
-        if (request.Changes.Count > MaxBatchSize)
+        var limit = maxBatchSize is > 0 ? maxBatchSize.Value : MaxBatchSize;
+        if (request.Changes.Count > limit)
         {
-            return $"changes must contain at most {MaxBatchSize} items.";
+            return $"changes must contain at most {limit} items.";
         }
 
         var seenItemIds = new HashSet<Guid>();
@@ -113,7 +121,7 @@ public static class ClientDataBlobValidator
                 return $"changes[{index}]: itemId is duplicated in the batch.";
             }
 
-            var error = Validate(entry);
+            var error = Validate(entry, maxBlobBytes);
             if (error is not null)
             {
                 return $"changes[{index}]: {error}";

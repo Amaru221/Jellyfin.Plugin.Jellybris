@@ -118,8 +118,9 @@ public static class ReadingProgressValidator
     /// progress fields.
     /// </summary>
     /// <param name="request">Batch request payload.</param>
+    /// <param name="maxBatchSize">Optional configured limit overriding <see cref="MaxBatchSize"/>.</param>
     /// <returns>An error message, or null when valid.</returns>
-    public static string? ValidateBatch(ReadingProgressBatchRequest? request)
+    public static string? ValidateBatch(ReadingProgressBatchRequest? request, int? maxBatchSize = null)
     {
         if (request is null)
         {
@@ -131,9 +132,10 @@ public static class ReadingProgressValidator
             return "changes must be an array.";
         }
 
-        if (request.Changes.Count > MaxBatchSize)
+        var limit = maxBatchSize is > 0 ? maxBatchSize.Value : MaxBatchSize;
+        if (request.Changes.Count > limit)
         {
-            return $"changes must contain at most {MaxBatchSize} items.";
+            return $"changes must contain at most {limit} items.";
         }
 
         var seenItemIds = new HashSet<Guid>();

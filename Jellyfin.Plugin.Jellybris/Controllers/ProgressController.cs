@@ -23,18 +23,38 @@ public sealed class ProgressController : ControllerBase
 
     private readonly IReadingProgressStore _store;
     private readonly ILibraryManager _libraryManager;
+    private readonly PluginConfigurationStore _configuration;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ProgressController"/> class.
     /// </summary>
     /// <param name="store">Persistent reading progress store.</param>
     /// <param name="libraryManager">Jellyfin library manager used for item access checks.</param>
+    /// <param name="configurationStore">Optional plugin configuration store (defaults to live config).</param>
     public ProgressController(
         IReadingProgressStore store,
-        ILibraryManager libraryManager)
+        ILibraryManager libraryManager,
+        PluginConfigurationStore? configurationStore = null)
     {
         _store = store;
         _libraryManager = libraryManager;
+        _configuration = configurationStore ?? new PluginConfigurationStore();
+    }
+
+    private ObjectResult? ModuleDisabled()
+    {
+        if (_configuration.GetConfiguration().ReadingProgressEnabled)
+        {
+            return null;
+        }
+
+        return StatusCode(
+            StatusCodes.Status503ServiceUnavailable,
+            new ApiErrorResponse
+            {
+                Code = "module_disabled",
+                Message = "Jellybris reading progress module is disabled in the plugin configuration."
+            });
     }
 
     /// <summary>
@@ -51,6 +71,12 @@ public sealed class ProgressController : ControllerBase
         if (!TryGetAuthenticatedUserId(out var userId))
         {
             return Unauthorized();
+        }
+
+        var disabled = ModuleDisabled();
+        if (disabled is not null)
+        {
+            return disabled;
         }
 
         if (!TryParseItemId(itemId, out var itemGuid))
@@ -96,6 +122,12 @@ public sealed class ProgressController : ControllerBase
         if (!TryGetAuthenticatedUserId(out var userId))
         {
             return Unauthorized();
+        }
+
+        var disabled = ModuleDisabled();
+        if (disabled is not null)
+        {
+            return disabled;
         }
 
         if (!TryParseItemId(itemId, out var itemGuid))
@@ -144,7 +176,16 @@ public sealed class ProgressController : ControllerBase
             return Unauthorized();
         }
 
-        var validationError = ReadingProgressValidator.ValidateBatch(request);
+        var disabled = ModuleDisabled();
+        if (disabled is not null)
+        {
+            return disabled;
+        }
+
+        var configuration = _configuration.GetConfiguration();
+        var validationError = ReadingProgressValidator.ValidateBatch(
+            request,
+            configuration.GetEffectiveMaxProgressBatchSize());
         if (validationError is not null)
         {
             return BadRequestError(validationError);

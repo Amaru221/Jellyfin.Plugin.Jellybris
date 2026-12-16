@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Jellyfin.Plugin.Jellybris.Models;
 using Jellyfin.Plugin.Jellybris.Services;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Jellyfin.Plugin.Jellybris.Controllers;
@@ -17,14 +18,19 @@ public sealed class StatisticsController : ControllerBase
     private const string UserIdClaimType = "Jellyfin-UserId";
 
     private readonly ReadingStatisticsService _statisticsService;
+    private readonly PluginConfigurationStore _configuration;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="StatisticsController"/> class.
     /// </summary>
     /// <param name="statisticsService">Reading statistics service.</param>
-    public StatisticsController(ReadingStatisticsService statisticsService)
+    /// <param name="configurationStore">Optional plugin configuration store (defaults to live config).</param>
+    public StatisticsController(
+        ReadingStatisticsService statisticsService,
+        PluginConfigurationStore? configurationStore = null)
     {
         _statisticsService = statisticsService;
+        _configuration = configurationStore ?? new PluginConfigurationStore();
     }
 
     /// <summary>
@@ -40,6 +46,17 @@ public sealed class StatisticsController : ControllerBase
         if (!TryGetAuthenticatedUserId(out var userId))
         {
             return Unauthorized();
+        }
+
+        if (!_configuration.GetConfiguration().StatisticsEnabled)
+        {
+            return StatusCode(
+                StatusCodes.Status503ServiceUnavailable,
+                new ApiErrorResponse
+                {
+                    Code = "module_disabled",
+                    Message = "Jellybris statistics module is disabled in the plugin configuration."
+                });
         }
 
         var statistics = await _statisticsService.GetStatisticsAsync(userId, cancellationToken)

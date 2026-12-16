@@ -136,8 +136,9 @@ public static class AnnotationValidator
     /// Validates an incremental synchronization request and every change in it.
     /// </summary>
     /// <param name="request">Sync request payload.</param>
+    /// <param name="maxChanges">Optional configured limit overriding <see cref="MaxChangesPerSync"/>.</param>
     /// <returns>An error message, or null when valid.</returns>
-    public static string? ValidateSyncRequest(SyncRequest? request)
+    public static string? ValidateSyncRequest(SyncRequest? request, int? maxChanges = null)
     {
         if (request is null)
         {
@@ -149,9 +150,10 @@ public static class AnnotationValidator
             return "changes must be an array.";
         }
 
-        if (request.Changes.Count > MaxChangesPerSync)
+        var limit = maxChanges is > 0 ? maxChanges.Value : MaxChangesPerSync;
+        if (request.Changes.Count > limit)
         {
-            return $"changes must contain at most {MaxChangesPerSync} items.";
+            return $"changes must contain at most {limit} items.";
         }
 
         if (request.ItemId is not null && !IsValidGuid(request.ItemId))
