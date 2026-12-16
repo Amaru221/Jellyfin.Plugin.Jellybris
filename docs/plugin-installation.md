@@ -2,7 +2,7 @@
 
 - **Fecha:** 2026-12-16
 - **Tarea:** E4-T11 — Empaquetar y documentar el plugin
-- **Versión del plugin:** `0.2.2.0`
+- **Versión del plugin:** `0.2.3.0`
 - **Compatibilidad:** Jellyfin 12.x como mínimo (`targetAbi` `12.0.0.0`);
   referencia validada pendiente en E4-T12 (objetivo Jellyfin 12.4.0).
 
@@ -11,8 +11,8 @@
 El script `scripts/package_plugin.ps1` compila/tests el plugin en Release y
 genera en `dist/` (ignorado por Git):
 
-- `dist/Jellyfin.Plugin.Jellybris-0.2.2.0.zip`
-- `dist/Jellyfin.Plugin.Jellybris-0.2.2.0.zip.sha256`
+- `dist/Jellyfin.Plugin.Jellybris-0.2.3.0.zip`
+- `dist/Jellyfin.Plugin.Jellybris-0.2.3.0.zip.sha256`
 - `manifest.json` en la raíz del repositorio, actualizado con la versión,
   checksum MD5, URL de descarga del asset y timestamp UTC.
 
@@ -61,17 +61,17 @@ Pasos en Jellyfin:
 2. Añadir un repositorio con nombre `Jellybris` y la URL anterior.
 3. Abrir el catálogo, localizar **Jellybris** e instalarlo.
 4. Reiniciar Jellyfin cuando lo solicite.
-5. Verificar en **Dashboard → Plugins** que aparece **Jellybris** `0.2.2.0`
+5. Verificar en **Dashboard → Plugins** que aparece **Jellybris** `0.2.3.0`
    como activo.
 
 ## Instalación manual desde el ZIP
 
-1. Descargar `Jellyfin.Plugin.Jellybris-0.2.2.0.zip` del release de GitHub
+1. Descargar `Jellyfin.Plugin.Jellybris-0.2.3.0.zip` del release de GitHub
    (o generarlo con `scripts/package_plugin.ps1`).
 2. Crear la carpeta del plugin dentro del directorio de plugins de Jellyfin:
-   - **Windows:** `%ProgramData%\Jellyfin\Server\plugins\Jellybris_0.2.2.0\`
-   - **Linux:** `/var/lib/jellyfin/plugins/Jellybris_0.2.2.0/`
-   - **Docker:** `/config/plugins/Jellybris_0.2.2.0/`
+   - **Windows:** `%ProgramData%\Jellyfin\Server\plugins\Jellybris_0.2.3.0\`
+   - **Linux:** `/var/lib/jellyfin/plugins/Jellybris_0.2.3.0/`
+   - **Docker:** `/config/plugins/Jellybris_0.2.3.0/`
 3. Extraer **todo** el contenido del ZIP dentro de esa carpeta (debe quedar
    `Jellyfin.Plugin.Jellybris.dll`, `meta.json`, `runtimes/`, etc. en el mismo
    nivel).

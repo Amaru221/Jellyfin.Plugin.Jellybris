@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace Jellyfin.Plugin.Jellybris.Models;
@@ -111,10 +112,12 @@ public sealed record AnnotationDto
     public string ItemId { get; init; } = string.Empty;
 
     /// <summary>
-    /// Gets the annotation kind.
+    /// Gets the annotation kind using the lowercase wire contract
+    /// (<c>highlight</c>, <c>note</c>, <c>bookmark</c>). Stored as a string so
+    /// the lowercase value is preserved by any Jellyfin JSON serializer.
     /// </summary>
     [JsonPropertyName("kind")]
-    public AnnotationKind Kind { get; init; }
+    public string Kind { get; init; } = "highlight";
 
     /// <summary>
     /// Gets the book format.
@@ -202,7 +205,7 @@ public sealed record AnnotationDto
             Id = record.Id,
             UserId = record.UserId,
             ItemId = record.ItemId,
-            Kind = record.Kind,
+            Kind = ToWireKind(record.Kind),
             Format = record.Format,
             CfiStart = record.CfiStart,
             CfiEnd = record.CfiEnd,
@@ -217,6 +220,19 @@ public sealed record AnnotationDto
             Revision = record.Revision
         };
     }
+
+    /// <summary>
+    /// Maps an annotation kind to the lowercase wire contract value.
+    /// </summary>
+    /// <param name="kind">Stored annotation kind.</param>
+    /// <returns>Wire string value.</returns>
+    public static string ToWireKind(AnnotationKind kind) => kind switch
+    {
+        AnnotationKind.Highlight => "highlight",
+        AnnotationKind.Note => "note",
+        AnnotationKind.Bookmark => "bookmark",
+        _ => throw new JsonException($"Unsupported annotation kind '{kind}'.")
+    };
 }
 
 /// <summary>

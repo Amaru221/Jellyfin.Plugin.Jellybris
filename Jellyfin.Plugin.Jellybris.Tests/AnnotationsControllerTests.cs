@@ -250,7 +250,7 @@ public sealed class AnnotationsControllerTests
             Id = IdA1,
             UserId = UserA,
             ItemId = AllowedItem1.ToString("D"),
-            Kind = AnnotationKind.Bookmark,
+            Kind = "bookmark",
             Format = "pdf",
             Rects = new[] { 0.1, 0.2, 0.3, 0.4 },
             Color = 0xFFFFEB3BL,
