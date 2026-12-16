@@ -1,7 +1,7 @@
 {
   "guid": "e3c8cfac-dbf7-450c-a4e4-224c8911a638",
   "name": "Jellybris",
-  "version": "0.2.0.0",
+  "version": "0.2.1.0",
   "targetAbi": "12.0.0.0",
   "status": "Active",
   "autoUpdate": true,

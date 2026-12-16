@@ -17,6 +17,10 @@
   alternativa). Nunca se acepta `userId` desde la ruta, query ni cuerpo.
 - Antes de leer o escribir se comprueba el acceso al elemento mediante
   `ILibraryManager.GetItemById<BaseItem>(itemId, userId)`.
+- Excepción controlada para los ajustes globales del cliente: el GUID reservado
+  `6a8a7f1e-4b1c-4c3c-9a3a-6a8a7f1e4b1c` (`BlobsController.GlobalSettingsItemId`)
+  es accesible para cualquier usuario autenticado sin pertenecer a la
+  biblioteca. Se usa para preferencias globales como los ajustes del lector.
 - La clave primaria de almacenamiento es `(UserId, ItemId)`: cada usuario tiene
   su propio blob por libro y no puede leer ni modificar el de otro.
 

@@ -19,6 +19,12 @@ namespace Jellyfin.Plugin.Jellybris.Controllers;
 [Route("Jellybris/Blobs")]
 public sealed class BlobsController : ControllerBase
 {
+    /// <summary>
+    /// Reserved blob key for per-user global client settings that are not tied
+    /// to a library item (for example synced reader preferences).
+    /// </summary>
+    public static readonly Guid GlobalSettingsItemId = Guid.Parse("6a8a7f1e-4b1c-4c3c-9a3a-6a8a7f1e4b1c");
+
     private const string UserIdClaimType = "Jellyfin-UserId";
 
     private readonly IClientDataBlobStore _store;
@@ -228,6 +234,7 @@ public sealed class BlobsController : ControllerBase
     }
 
     private bool CanAccessItem(Guid userId, Guid itemId) =>
+        itemId == GlobalSettingsItemId ||
         _libraryManager.GetItemById<BaseItem>(itemId, userId) is not null;
 
     private static DateTime EnsureUtc(DateTime value) => value.Kind switch

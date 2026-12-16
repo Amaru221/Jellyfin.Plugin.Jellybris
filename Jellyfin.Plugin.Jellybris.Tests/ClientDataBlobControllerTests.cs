@@ -164,6 +164,36 @@ public sealed class ClientDataBlobControllerTests
     }
 
     [Fact]
+    public async Task GlobalSettingsBlob_IsAccessibleWithoutLibraryItem()
+    {
+        using var fixture = new ControllerFixture();
+        var controller = fixture.CreateController(UserA);
+        var globalId = BlobsController.GlobalSettingsItemId.ToString("D");
+
+        Assert.Null(await fixture.Store.GetBlobAsync(UserA, globalId));
+        var created = AssertOk(await controller.Put(globalId, NewRequest("""{"settings":{"epubFontScale":120}}""")));
+        Assert.Equal(globalId, created.ItemId);
+        Assert.Equal(UserA, created.UserId);
+
+        var loaded = AssertOk(await controller.Get(globalId));
+        Assert.Equal(created.Revision, loaded.Revision);
+        Assert.Equal("""{"settings":{"epubFontScale":120}}""", loaded.Data.GetRawText());
+
+        fixture.Clock.Advance(TimeSpan.FromMinutes(1));
+        var batch = AssertOk(await controller.PutBatch(new ClientDataBlobBatchRequest
+        {
+            Changes = new[]
+            {
+                NewEntry(BlobsController.GlobalSettingsItemId, """{"settings":{"epubFontScale":140}}""", fixture.Clock.UtcNow)
+            }
+        }));
+        Assert.Equal(1, batch.Applied);
+        Assert.Equal(0, batch.Conflicts);
+        Assert.Equal("""{"settings":{"epubFontScale":140}}""", (await fixture.Store.GetBlobAsync(UserA, globalId))!.Data);
+        Assert.Null(await fixture.Store.GetBlobAsync(UserB, globalId));
+    }
+
+    [Fact]
     public async Task Put_Returns409WithCurrentServerBlobWhenUpdatedAtIsStale()
     {
         using var fixture = new ControllerFixture();
