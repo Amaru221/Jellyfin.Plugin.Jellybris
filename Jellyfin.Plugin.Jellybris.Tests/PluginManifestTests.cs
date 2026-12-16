@@ -39,7 +39,16 @@ public sealed class PluginManifestTests
         Assert.Equal("Active", root.GetProperty("status").GetString());
 
         var assemblies = root.GetProperty("assemblies").EnumerateArray().Select(e => e.GetString()).ToArray();
-        Assert.Equal(new[] { "Jellyfin.Plugin.Jellybris.dll" }, assemblies);
+        Assert.Equal(
+            new[]
+            {
+                "Jellyfin.Plugin.Jellybris.dll",
+                "Microsoft.Data.Sqlite.dll",
+                "SQLitePCLRaw.batteries_v2.dll",
+                "SQLitePCLRaw.core.dll",
+                "SQLitePCLRaw.provider.e_sqlite3.dll"
+            },
+            assemblies);
     }
 
     [Fact]

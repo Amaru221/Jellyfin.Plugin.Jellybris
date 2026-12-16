@@ -1,11 +1,15 @@
 {
   "guid": "e3c8cfac-dbf7-450c-a4e4-224c8911a638",
   "name": "Jellybris",
-  "version": "0.1.0.1",
+  "version": "0.1.0.2",
   "targetAbi": "12.0.0.0",
   "status": "Active",
   "autoUpdate": true,
   "assemblies": [
-    "Jellyfin.Plugin.Jellybris.dll"
+    "Jellyfin.Plugin.Jellybris.dll",
+    "Microsoft.Data.Sqlite.dll",
+    "SQLitePCLRaw.batteries_v2.dll",
+    "SQLitePCLRaw.core.dll",
+    "SQLitePCLRaw.provider.e_sqlite3.dll"
   ]
 }

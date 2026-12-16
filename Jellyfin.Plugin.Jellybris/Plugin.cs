@@ -23,7 +23,7 @@ public class Plugin : BasePlugin<PluginConfiguration>
     /// <summary>
     /// Plugin semantic version (four-part Jellyfin format).
     /// </summary>
-    public static readonly Version PluginVersion = new(0, 1, 0, 1);
+    public static readonly Version PluginVersion = new(0, 1, 0, 2);
 
     /// <summary>
     /// Initializes a new instance of the <see cref="Plugin"/> class.

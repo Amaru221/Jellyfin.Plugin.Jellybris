@@ -58,7 +58,7 @@
   los ensamblados del servidor. El proyecto de tests sí los referencia en
   tiempo de ejecución para poder instanciar `Plugin` con mocks.
 - **Identidad:** nombre `Jellybris`, GUID estable
-  `e3c8cfac-dbf7-450c-a4e4-224c8911a638`, versión `0.1.0.1`.
+  `e3c8cfac-dbf7-450c-a4e4-224c8911a638`, versión `0.1.0.2`.
 - **Compatibilidad:** `TargetAbi` y `MinServerVersion` `12.0.0.0` (mínimo
   Jellyfin 12.x), `MaxServerVersion` `12.99.99.99` (toda la rama 12.x) y
   `TestedServerVersion` `12.4.0.0` (referencia D-05).
