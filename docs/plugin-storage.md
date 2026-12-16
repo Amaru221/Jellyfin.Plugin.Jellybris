@@ -17,13 +17,14 @@ La base de datos se guarda en la carpeta de datos del plugin dentro del
 
 La ruta se resuelve mediante `SqliteAnnotationStore.GetDefaultDatabasePath` y
 se registra como singleton `SqliteAnnotationStore` en el contenedor DI de
-Jellyfin desde `PluginServiceRegistrator`; tanto `IAnnotationStore` como
-`IReadingProgressStore` resuelven esa misma instancia.
+Jellyfin desde `PluginServiceRegistrator`; `IAnnotationStore`,
+`IReadingProgressStore` e `IClientDataBlobStore` resuelven esa misma instancia.
 
-## Esquema (versión 2)
+## Esquema (versión 3)
 
-La base de datos incluye dos tablas: `Annotations` (versión 1) y
-`ReadingProgress` (versión 2, E6-T1).
+La base de datos incluye tres tablas: `Annotations` (versión 1),
+`ReadingProgress` (versión 2, E6-T1/E6-T2) y `ClientDataBlobs` (versión 3,
+E6-T3).
 
 ### Tabla `Annotations`
 
@@ -83,10 +84,34 @@ Progreso de lectura por usuario y libro con los tres niveles de E6-T1:
 La clave primaria compuesta `(UserId, ItemId)` garantiza aislamiento entre
 usuarios. La API y el conflicto `409` se documentan en `docs/plugin-progress.md`.
 
+### Tabla `ClientDataBlobs` (esquema versión 3)
+
+Blobs JSON opacos de cliente por usuario y libro (E6-T3):
+
+| Columna | Tipo SQLite | Notas |
+| --- | --- | --- |
+| `UserId` | `TEXT` | GUID del usuario propietario; parte de la clave primaria `(UserId, ItemId)`. |
+| `ItemId` | `TEXT` | GUID del elemento de biblioteca normalizado. |
+| `Data` | `TEXT` | Texto JSON literal sin transformación ni inspección semántica; máximo 65 536 bytes UTF-8 validado en la API. |
+| `DeviceId` | `TEXT` | Dispositivo del último escritor (`''` si no se indicó). |
+| `UpdatedAt` | `TEXT` | ISO-8601 UTC (`O`); timestamp de modificación del cliente usado como vector de conflicto. |
+| `ServerUpdatedAt` | `TEXT` | ISO-8601 UTC (`O`) asignado por el servidor en cada escritura aceptada. |
+| `Revision` | `INTEGER` | Revisión monótona por `(UserId, ItemId)`; empieza en `1`. |
+
+Índices:
+
+- `IX_ClientDataBlobs_UserId_ItemId` sobre `(UserId, ItemId)`.
+- `IX_ClientDataBlobs_UserId_UpdatedAt` sobre `(UserId, UpdatedAt)`.
+- `IX_ClientDataBlobs_UpdatedAt` sobre `(UpdatedAt)`.
+
+La clave primaria compuesta `(UserId, ItemId)` garantiza aislamiento entre
+usuarios. La API, límites, prohibición de secretos y conflicto `409` se
+documentan en `docs/plugin-blobs.md`.
+
 ## Migraciones
 
-- Versión actual: `CurrentSchemaVersion = 2` (v1: `Annotations`; v2:
-  `ReadingProgress`).
+- Versión actual: `CurrentSchemaVersion = 3` (v1: `Annotations`; v2:
+  `ReadingProgress`; v3: `ClientDataBlobs`).
 - La versión se guarda en `PRAGMA user_version`. Al arrancar, las migraciones
   pendientes se aplican en orden y conservan los datos existentes (una BD v1
   actualiza a v2 sin perder `Annotations`).
@@ -123,6 +148,14 @@ usuarios. La API y el conflicto `409` se documentan en `docs/plugin-progress.md`
   SQLite con el mismo reloj de servidor; devuelve un resultado por entrada en
   orden, marcando conflictos individuales sin descartar las escrituras válidas
   del lote.
+- `GetBlobAsync`: lectura de `ClientDataBlobs` por `(UserId, ItemId)`.
+- `UpsertBlobAsync`: transacción atómica que lee el blob actual y, si
+  `existing.UpdatedAt > incoming.UpdatedAt`, devuelve conflicto con el estado
+  actual sin sobrescribirlo; si no, inserta o actualiza guardando `Data`
+  literalmente, con `ServerUpdatedAt` del servidor y `Revision` incrementada.
+  `UpdatedAt` omitido usa el reloj del servidor.
+- `UpsertBlobBatchAsync`: versión por lotes de `UpsertBlobAsync` en una sola
+  transacción SQLite y con el mismo reloj de servidor para todas las entradas.
 
 ## Concurrencia y recuperación
 
@@ -149,3 +182,9 @@ v2, la migración v1→v2 conservando anotaciones, el round-trip de los tres
 niveles, la detección de conflictos por `lastReadAt`, el aislamiento por
 usuario/libro, la persistencia entre instancias, los backups y el lote
 transaccional (`UpsertProgressBatchAsync`) con conflictos por elemento.
+
+`Jellyfin.Plugin.Jellybris.Tests/ClientDataBlobStoreTests.cs` cubre el esquema
+v3, la migración v2→v3 conservando el progreso, el almacenamiento literal de
+JSON, la detección de conflictos por `updatedAt`, el aislamiento
+usuario/libro, el lote transaccional (`UpsertBlobBatchAsync`), la persistencia
+entre instancias y los backups.

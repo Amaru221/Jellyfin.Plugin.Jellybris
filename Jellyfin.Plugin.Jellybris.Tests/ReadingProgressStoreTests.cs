@@ -13,7 +13,7 @@ public sealed class ReadingProgressStoreTests
     private const string ItemB = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
 
     [Fact]
-    public async Task InitializeAsync_CreatesV2SchemaWithProgressIndices()
+    public async Task InitializeAsync_CreatesCurrentSchemaWithProgressIndices()
     {
         using var db = new SqliteTestDatabase();
         var store = new SqliteAnnotationStore(db.DatabasePath);
@@ -28,7 +28,9 @@ public sealed class ReadingProgressStoreTests
         await using (var versionCommand = connection.CreateCommand())
         {
             versionCommand.CommandText = "PRAGMA user_version;";
-            Assert.Equal(2, Convert.ToInt32(await versionCommand.ExecuteScalarAsync()));
+            Assert.Equal(
+                SqliteAnnotationStore.CurrentSchemaVersion,
+                Convert.ToInt32(await versionCommand.ExecuteScalarAsync()));
         }
 
         await using (var indexCommand = connection.CreateCommand())
@@ -103,7 +105,7 @@ public sealed class ReadingProgressStoreTests
             await connection.OpenAsync();
             await using var versionCommand = connection.CreateCommand();
             versionCommand.CommandText = "PRAGMA user_version;";
-            Assert.Equal(2, Convert.ToInt32(await versionCommand.ExecuteScalarAsync()));
+            Assert.Equal(3, Convert.ToInt32(await versionCommand.ExecuteScalarAsync()));
 
             await using var tableCommand = connection.CreateCommand();
             tableCommand.CommandText =

@@ -184,7 +184,12 @@ pruebas de integración/aislamiento en `AnnotationsIntegrationTests` (store
 SQLite real, dos usuarios, reapertura de BD, acceso por `itemId` y errores
 estructurados).
 
-## Progreso de lectura (E6-T1)
+## Progreso de lectura (E6-T1 / E6-T2)
 
-La sincronización de progreso de lectura (3 niveles + conflicto `409`) se
-documenta en `docs/plugin-progress.md` (`/Jellybris/Progress/{itemId}`).
+La sincronización de progreso de lectura (3 niveles + conflicto `409`) y su
+actualización masiva se documentan en `docs/plugin-progress.md` (`/Jellybris/Progress`).
+
+## Blobs de datos del cliente (E6-T3)
+
+Los blobs JSON opacos por usuario/libro, su límite de tamaño y los conflictos
+por `updatedAt` se documentan en `docs/plugin-blobs.md` (`/Jellybris/Blobs`).

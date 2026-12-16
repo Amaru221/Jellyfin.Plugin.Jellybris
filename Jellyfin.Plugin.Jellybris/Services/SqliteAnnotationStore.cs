@@ -9,13 +9,14 @@ namespace Jellyfin.Plugin.Jellybris.Services;
 /// SQLite-backed annotation store with versioned migrations, per-user isolation
 /// and online backups.
 /// </summary>
-public sealed class SqliteAnnotationStore : IAnnotationStore, IReadingProgressStore
+public sealed class SqliteAnnotationStore : IAnnotationStore, IReadingProgressStore, IClientDataBlobStore
 {
     /// <summary>
     /// Current schema version stored in SQLite's <c>user_version</c> pragma.
-    /// Version 1: Annotations; version 2: ReadingProgress.
+    /// Version 1: Annotations; version 2: ReadingProgress; version 3:
+    /// ClientDataBlobs.
     /// </summary>
-    public const int CurrentSchemaVersion = 2;
+    public const int CurrentSchemaVersion = 3;
 
     private const string SelectColumns = """
         Id, UserId, ItemId, Kind, Format, CfiStart, CfiEnd, Page,
@@ -26,6 +27,10 @@ public sealed class SqliteAnnotationStore : IAnnotationStore, IReadingProgressSt
         UserId, ItemId, Percentage, Position, IsFinished, CurrentPage, TotalPages,
         ChapterIndex, ChapterTitle, PageInChapter, TotalPagesInChapter, DeviceId,
         LastReadAt, UpdatedAt, Revision
+        """;
+
+    private const string BlobSelectColumns = """
+        UserId, ItemId, Data, DeviceId, UpdatedAt, ServerUpdatedAt, Revision
         """;
 
     private static readonly string[] Migrations =
@@ -88,6 +93,27 @@ public sealed class SqliteAnnotationStore : IAnnotationStore, IReadingProgressSt
 
         CREATE INDEX IF NOT EXISTS IX_ReadingProgress_UpdatedAt
             ON ReadingProgress (UpdatedAt);
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS ClientDataBlobs (
+            UserId TEXT NOT NULL,
+            ItemId TEXT NOT NULL,
+            Data TEXT NOT NULL,
+            DeviceId TEXT NOT NULL DEFAULT '',
+            UpdatedAt TEXT NOT NULL,
+            ServerUpdatedAt TEXT NOT NULL,
+            Revision INTEGER NOT NULL,
+            PRIMARY KEY (UserId, ItemId)
+        );
+
+        CREATE INDEX IF NOT EXISTS IX_ClientDataBlobs_UserId_ItemId
+            ON ClientDataBlobs (UserId, ItemId);
+
+        CREATE INDEX IF NOT EXISTS IX_ClientDataBlobs_UserId_UpdatedAt
+            ON ClientDataBlobs (UserId, UpdatedAt);
+
+        CREATE INDEX IF NOT EXISTS IX_ClientDataBlobs_UpdatedAt
+            ON ClientDataBlobs (UpdatedAt);
         """
     ];
 
@@ -497,6 +523,133 @@ public sealed class SqliteAnnotationStore : IAnnotationStore, IReadingProgressSt
     }
 
     /// <inheritdoc />
+    public async Task<ClientDataBlobRecord?> GetBlobAsync(
+        Guid userId,
+        string itemId,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(itemId);
+        itemId = itemId.Trim();
+        await InitializeAsync(cancellationToken).ConfigureAwait(false);
+
+        await using var connection = await OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        return await GetBlobInternalAsync(connection, null, userId, itemId, cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task<ClientDataBlobWriteResult> UpsertBlobAsync(
+        ClientDataBlobRecord blob,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(blob);
+        ArgumentException.ThrowIfNullOrWhiteSpace(blob.ItemId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(blob.Data);
+        await InitializeAsync(cancellationToken).ConfigureAwait(false);
+
+        await using var connection = await OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        using var transaction = connection.BeginTransaction();
+        var result = await UpsertBlobInternalAsync(
+            connection,
+            transaction,
+            blob,
+            EnsureUtc(_clock()),
+            cancellationToken).ConfigureAwait(false);
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return result;
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<ClientDataBlobWriteResult>> UpsertBlobBatchAsync(
+        IReadOnlyList<ClientDataBlobRecord> blobs,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(blobs);
+        if (blobs.Count == 0)
+        {
+            return Array.Empty<ClientDataBlobWriteResult>();
+        }
+
+        foreach (var blob in blobs)
+        {
+            ArgumentNullException.ThrowIfNull(blob);
+            ArgumentException.ThrowIfNullOrWhiteSpace(blob.ItemId);
+            ArgumentException.ThrowIfNullOrWhiteSpace(blob.Data);
+        }
+
+        await InitializeAsync(cancellationToken).ConfigureAwait(false);
+
+        await using var connection = await OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        using var transaction = connection.BeginTransaction();
+        var now = EnsureUtc(_clock());
+        var results = new List<ClientDataBlobWriteResult>(blobs.Count);
+        foreach (var blob in blobs)
+        {
+            results.Add(await UpsertBlobInternalAsync(
+                connection,
+                transaction,
+                blob,
+                now,
+                cancellationToken).ConfigureAwait(false));
+        }
+
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return results;
+    }
+
+    private static async Task<ClientDataBlobWriteResult> UpsertBlobInternalAsync(
+        SqliteConnection connection,
+        SqliteTransaction transaction,
+        ClientDataBlobRecord blob,
+        DateTime now,
+        CancellationToken cancellationToken)
+    {
+        var itemId = blob.ItemId.Trim();
+        var existing = await GetBlobInternalAsync(
+            connection,
+            transaction,
+            blob.UserId,
+            itemId,
+            cancellationToken).ConfigureAwait(false);
+
+        var incomingUpdatedAt = blob.UpdatedAt == default
+            ? now
+            : EnsureUtc(blob.UpdatedAt);
+
+        // A client whose updatedAt is older than the stored value is working
+        // from a stale snapshot: return the current server state so the client
+        // can merge instead of overwriting newer data.
+        if (existing is not null && existing.UpdatedAt > incomingUpdatedAt)
+        {
+            return new ClientDataBlobWriteResult(existing, true);
+        }
+
+        var saved = blob with
+        {
+            UserId = blob.UserId,
+            ItemId = itemId,
+            Data = blob.Data,
+            DeviceId = blob.DeviceId ?? string.Empty,
+            UpdatedAt = incomingUpdatedAt,
+            ServerUpdatedAt = now,
+            Revision = (existing?.Revision ?? 0) + 1
+        };
+
+        if (existing is null)
+        {
+            await InsertBlobAsync(connection, transaction, saved, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        else
+        {
+            await UpdateBlobAsync(connection, transaction, saved, cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        return new ClientDataBlobWriteResult(saved, false);
+    }
+
+    /// <inheritdoc />
     public async Task CreateBackupAsync(string destinationPath, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(destinationPath);
@@ -853,6 +1006,91 @@ public sealed class SqliteAnnotationStore : IAnnotationStore, IReadingProgressSt
         LastReadAt = ParseUtc(reader.GetString(12)),
         UpdatedAt = ParseUtc(reader.GetString(13)),
         Revision = reader.GetInt32(14)
+    };
+
+    private static async Task<ClientDataBlobRecord?> GetBlobInternalAsync(
+        SqliteConnection connection,
+        SqliteTransaction? transaction,
+        Guid userId,
+        string itemId,
+        CancellationToken cancellationToken)
+    {
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = $"""
+            SELECT {BlobSelectColumns}
+            FROM ClientDataBlobs
+            WHERE UserId = @UserId AND ItemId = @ItemId;
+            """;
+        command.Parameters.AddWithValue("@UserId", userId.ToString("D"));
+        command.Parameters.AddWithValue("@ItemId", itemId);
+
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        return await reader.ReadAsync(cancellationToken).ConfigureAwait(false)
+            ? ReadBlobRecord(reader)
+            : null;
+    }
+
+    private static async Task InsertBlobAsync(
+        SqliteConnection connection,
+        SqliteTransaction transaction,
+        ClientDataBlobRecord blob,
+        CancellationToken cancellationToken)
+    {
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = """
+            INSERT INTO ClientDataBlobs (
+                UserId, ItemId, Data, DeviceId, UpdatedAt, ServerUpdatedAt, Revision
+            ) VALUES (
+                @UserId, @ItemId, @Data, @DeviceId, @UpdatedAt, @ServerUpdatedAt, @Revision
+            );
+            """;
+        BindBlobRecord(command, blob);
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task UpdateBlobAsync(
+        SqliteConnection connection,
+        SqliteTransaction transaction,
+        ClientDataBlobRecord blob,
+        CancellationToken cancellationToken)
+    {
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = """
+            UPDATE ClientDataBlobs SET
+                Data = @Data,
+                DeviceId = @DeviceId,
+                UpdatedAt = @UpdatedAt,
+                ServerUpdatedAt = @ServerUpdatedAt,
+                Revision = @Revision
+            WHERE UserId = @UserId AND ItemId = @ItemId;
+            """;
+        BindBlobRecord(command, blob);
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private static void BindBlobRecord(SqliteCommand command, ClientDataBlobRecord blob)
+    {
+        command.Parameters.AddWithValue("@UserId", blob.UserId.ToString("D"));
+        command.Parameters.AddWithValue("@ItemId", blob.ItemId);
+        command.Parameters.AddWithValue("@Data", blob.Data);
+        command.Parameters.AddWithValue("@DeviceId", blob.DeviceId);
+        command.Parameters.AddWithValue("@UpdatedAt", FormatUtc(blob.UpdatedAt));
+        command.Parameters.AddWithValue("@ServerUpdatedAt", FormatUtc(blob.ServerUpdatedAt));
+        command.Parameters.AddWithValue("@Revision", blob.Revision);
+    }
+
+    private static ClientDataBlobRecord ReadBlobRecord(SqliteDataReader reader) => new()
+    {
+        UserId = Guid.Parse(reader.GetString(0)),
+        ItemId = reader.GetString(1),
+        Data = reader.GetString(2),
+        DeviceId = reader.GetString(3),
+        UpdatedAt = ParseUtc(reader.GetString(4)),
+        ServerUpdatedAt = ParseUtc(reader.GetString(5)),
+        Revision = reader.GetInt32(6)
     };
 
     private static string ToContractKind(AnnotationKind kind) => kind switch

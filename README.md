@@ -22,6 +22,7 @@ Plugin propio de Jellyfin para sincronizar las anotaciones de lectura
 | E4-T6..T10, E4-T12 | Pendiente | Cliente/sync en Flutter y validación E2E contra Jellyfin 12.4. |
 | E6-T1 | Completada | Sincronización de progreso de lectura en 3 niveles + conflicto `409` (`docs/plugin-progress.md`). |
 | E6-T2 | Completada | Actualización masiva de progreso (`PUT /Jellybris/Progress/batch`, hasta 100 libros, conflictos por elemento) (`docs/plugin-progress.md`). |
+| E6-T3 | Completada | Blobs JSON opacos por usuario/libro (`GET/PUT /Jellybris/Blobs/{itemId}` y `PUT /Jellybris/Blobs/batch`, límite 64 KiB, conflictos `409` por `updatedAt`) (`docs/plugin-blobs.md`). |
 
 ## Estructura
 
@@ -38,6 +39,7 @@ Plugin propio de Jellyfin para sincronizar las anotaciones de lectura
     ├── plugin-api.md
     ├── plugin-storage.md
     ├── plugin-progress.md
+    ├── plugin-blobs.md
     └── plugin-installation.md
 ```
 

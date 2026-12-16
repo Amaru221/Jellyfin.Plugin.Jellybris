@@ -27,5 +27,7 @@ public sealed class PluginServiceRegistrator : IPluginServiceRegistrator
             provider.GetRequiredService<SqliteAnnotationStore>());
         serviceCollection.AddSingleton<IReadingProgressStore>(provider =>
             provider.GetRequiredService<SqliteAnnotationStore>());
+        serviceCollection.AddSingleton<IClientDataBlobStore>(provider =>
+            provider.GetRequiredService<SqliteAnnotationStore>());
     }
 }
