@@ -57,6 +57,10 @@ public sealed class PluginServiceRegistratorTests
             services,
             d => d.ServiceType == typeof(ReadingSessionTimeoutProvider));
         Assert.Equal(ServiceLifetime.Singleton, timeoutDescriptor.Lifetime);
+        var statisticsDescriptor = Assert.Single(
+            services,
+            d => d.ServiceType == typeof(ReadingStatisticsService));
+        Assert.Equal(ServiceLifetime.Singleton, statisticsDescriptor.Lifetime);
         var scheduledTaskDescriptor = Assert.Single(services, d => d.ServiceType == typeof(IScheduledTask));
         Assert.Equal(ServiceLifetime.Singleton, scheduledTaskDescriptor.Lifetime);
 
@@ -75,6 +79,7 @@ public sealed class PluginServiceRegistratorTests
             provider.GetRequiredService<IScheduledTask>());
         Assert.Same(task, provider.GetRequiredService<CloseInactiveReadingSessionsTask>());
         Assert.NotNull(provider.GetRequiredService<ReadingSessionTimeoutProvider>());
+        Assert.NotNull(provider.GetRequiredService<ReadingStatisticsService>());
         Assert.Equal(
             Path.Combine(dataPath, "Jellybris", "annotations.db"),
             store.DatabasePath);

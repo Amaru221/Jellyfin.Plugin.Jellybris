@@ -858,6 +858,52 @@ public sealed class SqliteAnnotationStore :
     }
 
     /// <inheritdoc />
+    public async Task<IReadOnlyList<ReadingSessionRecord>> ListSessionsAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default)
+    {
+        await InitializeAsync(cancellationToken).ConfigureAwait(false);
+
+        await using var connection = await OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = connection.CreateCommand();
+        command.CommandText = $"""
+            SELECT {SessionSelectColumns}
+            FROM ReadingSessions
+            WHERE UserId = @UserId
+            ORDER BY StartedAt ASC, Id ASC;
+            """;
+        command.Parameters.AddWithValue("@UserId", userId.ToString("D"));
+
+        var results = new List<ReadingSessionRecord>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            results.Add(ReadSessionRecord(reader));
+        }
+
+        return results;
+    }
+
+    /// <inheritdoc />
+    public async Task<int> CountFinishedBooksAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default)
+    {
+        await InitializeAsync(cancellationToken).ConfigureAwait(false);
+
+        await using var connection = await OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT COUNT(*)
+            FROM ReadingProgress
+            WHERE UserId = @UserId AND IsFinished = 1;
+            """;
+        command.Parameters.AddWithValue("@UserId", userId.ToString("D"));
+        var value = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+        return Convert.ToInt32(value, CultureInfo.InvariantCulture);
+    }
+
+    /// <inheritdoc />
     public async Task CreateBackupAsync(string destinationPath, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(destinationPath);

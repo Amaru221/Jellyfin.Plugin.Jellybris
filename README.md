@@ -24,6 +24,7 @@ Plugin propio de Jellyfin para sincronizar las anotaciones de lectura
 | E6-T2 | Completada | Actualización masiva de progreso (`PUT /Jellybris/Progress/batch`, hasta 100 libros, conflictos por elemento) (`docs/plugin-progress.md`). |
 | E6-T3 | Completada | Blobs JSON opacos por usuario/libro (`GET/PUT /Jellybris/Blobs/{itemId}` y `PUT /Jellybris/Blobs/batch`, límite 64 KiB, conflictos `409` por `updatedAt`) (`docs/plugin-blobs.md`). |
 | E6-T4 | Completada | Sesiones de lectura (`POST /Jellybris/Sessions/start`, `/{sessionId}/heartbeat`, `/{sessionId}/end`) y tarea programada de Jellyfin que cierra inactivas según timeout configurable (30 min por defecto) (`docs/plugin-sessions.md`). |
+| E6-T5 | Completada | Estadísticas de lectura por usuario (`GET /Jellybris/Statistics`): tiempo total, sesiones, libros terminados, media diaria, rachas actual/más larga, desglose de 30 días y tiempo por libro (`docs/plugin-statistics.md`). |
 
 ## Estructura
 
@@ -42,6 +43,7 @@ Plugin propio de Jellyfin para sincronizar las anotaciones de lectura
     ├── plugin-progress.md
     ├── plugin-blobs.md
     ├── plugin-sessions.md
+    ├── plugin-statistics.md
     └── plugin-installation.md
 ```
 

@@ -199,3 +199,9 @@ por `updatedAt` se documentan en `docs/plugin-blobs.md` (`/Jellybris/Blobs`).
 El ciclo de vida `start`/`heartbeat`/`end`, la tarea programada de cierre por
 inactividad y el timeout configurable se documentan en
 `docs/plugin-sessions.md` (`/Jellybris/Sessions`).
+
+## Estadísticas de lectura (E6-T5)
+
+Las estadísticas por usuario (tiempo total, sesiones, libros terminados, media
+diaria, rachas, últimos 30 días y tiempo por libro) se documentan en
+`docs/plugin-statistics.md` (`GET /Jellybris/Statistics`).

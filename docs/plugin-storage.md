@@ -197,6 +197,10 @@ usuarios. La API, la tarea programada y el timeout configurable se documentan en
   sesiones `active` con `LastActivityAt <= now - timeout` como `timed_out`,
   fijando `EndedAt = LastActivityAt` y `DurationSeconds = floor(LastActivityAt -
   StartedAt)`; devuelve cuántas cerró.
+- `ListSessionsAsync`: lista todas las sesiones del usuario (activas y
+  cerradas) ordenadas por `StartedAt` y `Id`; alimenta las estadísticas.
+- `CountFinishedBooksAsync`: cuenta los elementos de `ReadingProgress` del
+  usuario con `IsFinished = 1`.
 
 ## Concurrencia y recuperación
 
@@ -233,4 +237,6 @@ entre instancias y los backups.
 `Jellyfin.Plugin.Jellybris.Tests/ReadingSessionStoreTests.cs` cubre el esquema
 v4, la migración v3→v4 conservando blobs, el ciclo de vida de sesiones,
 duración, idempotencia, aislamiento, cierre por inactividad, persistencia y
-backups.
+backups. `ReadingStatisticsServiceTests` cubre la agregación de estadísticas
+(sesiones + progreso) y `ReadingStatisticsControllerTests` el endpoint de solo
+lectura.

@@ -71,4 +71,15 @@ public interface IReadingSessionStore
     Task<int> CloseInactiveSessionsAsync(
         TimeSpan inactivityTimeout,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Lists every reading session owned by the user, ordered by start time
+    /// and session identifier.
+    /// </summary>
+    /// <param name="userId">Owner user identifier.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>All sessions (active and closed) for that user.</returns>
+    Task<IReadOnlyList<ReadingSessionRecord>> ListSessionsAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default);
 }

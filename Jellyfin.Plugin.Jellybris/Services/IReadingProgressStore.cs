@@ -31,6 +31,16 @@ public interface IReadingProgressStore
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Counts how many items the user has explicitly marked as finished.
+    /// </summary>
+    /// <param name="userId">Owner user identifier.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Number of finished items for that user.</returns>
+    Task<int> CountFinishedBooksAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Creates or updates reading progress for several items in one atomic
     /// transaction, detecting stale <c>lastReadAt</c> values per item. Stale
     /// entries return the current server record without discarding valid
