@@ -58,6 +58,35 @@ public sealed class ProgressController : ControllerBase
     }
 
     /// <summary>
+    /// Gets every stored reading progress record for the authenticated user so
+    /// clients can build a synchronized "Continue reading" shelf.
+    /// </summary>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The user's progress records ordered newest first.</returns>
+    [HttpGet]
+    public async Task<ActionResult<ReadingProgressListResponse>> List(
+        CancellationToken cancellationToken = default)
+    {
+        if (!TryGetAuthenticatedUserId(out var userId))
+        {
+            return Unauthorized();
+        }
+
+        var disabled = ModuleDisabled();
+        if (disabled is not null)
+        {
+            return disabled;
+        }
+
+        var records = await _store.ListProgressAsync(userId, cancellationToken)
+            .ConfigureAwait(false);
+        return Ok(new ReadingProgressListResponse
+        {
+            Items = records.Select(ReadingProgressDto.FromRecord).ToArray()
+        });
+    }
+
+    /// <summary>
     /// Gets the authenticated user's reading progress for one library item.
     /// </summary>
     /// <param name="itemId">Jellyfin library item identifier.</param>

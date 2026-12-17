@@ -468,6 +468,33 @@ public sealed class SqliteAnnotationStore :
     }
 
     /// <inheritdoc />
+    public async Task<IReadOnlyList<ReadingProgressRecord>> ListProgressAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default)
+    {
+        await InitializeAsync(cancellationToken).ConfigureAwait(false);
+
+        await using var connection = await OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = connection.CreateCommand();
+        command.CommandText = $"""
+            SELECT {ProgressSelectColumns}
+            FROM ReadingProgress
+            WHERE UserId = @UserId
+            ORDER BY LastReadAt DESC, ItemId ASC;
+            """;
+        command.Parameters.AddWithValue("@UserId", userId.ToString("D"));
+
+        var results = new List<ReadingProgressRecord>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            results.Add(ReadProgressRecord(reader));
+        }
+
+        return results;
+    }
+
+    /// <inheritdoc />
     public async Task<ReadingProgressWriteResult> UpsertProgressAsync(
         ReadingProgressRecord progress,
         CancellationToken cancellationToken = default)

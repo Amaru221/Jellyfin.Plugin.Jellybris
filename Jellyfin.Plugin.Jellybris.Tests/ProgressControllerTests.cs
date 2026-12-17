@@ -41,6 +41,33 @@ public sealed class ProgressControllerTests
     }
 
     [Fact]
+    public async Task List_ReturnsOnlyAuthenticatedUsersProgressNewestFirst()
+    {
+        using var fixture = new ControllerFixture();
+        var controller = fixture.CreateController(UserA);
+        var firstTime = fixture.Clock.UtcNow;
+        AssertOk(await controller.Put(
+            AllowedItem.ToString("D"),
+            NewRequest() with { Percentage = 20, LastReadAt = firstTime }));
+        fixture.Clock.Advance(TimeSpan.FromMinutes(5));
+        var secondTime = fixture.Clock.UtcNow;
+        AssertOk(await controller.Put(
+            AllowedItem2.ToString("D"),
+            NewRequest() with { Percentage = 60, LastReadAt = secondTime }));
+
+        var list = AssertOk(await controller.List());
+        Assert.Equal(2, list.Items.Count);
+        Assert.Equal(AllowedItem2.ToString("D"), list.Items[0].ItemId);
+        Assert.Equal(AllowedItem.ToString("D"), list.Items[1].ItemId);
+
+        var emptyOtherUser = AssertOk(await fixture.CreateController(UserB).List());
+        Assert.Empty(emptyOtherUser.Items);
+
+        var anonymous = await fixture.CreateController(null).List();
+        Assert.IsType<UnauthorizedResult>(anonymous.Result);
+    }
+
+    [Fact]
     public async Task Get_ReturnsStoredProgressOrNotFound()
     {
         using var fixture = new ControllerFixture();

@@ -158,6 +158,20 @@ public sealed record ReadingProgressBatchResponse
 }
 
 /// <summary>
+/// Full list of reading progress records for the authenticated user, used to
+/// synchronize the "Continue reading" shelf across devices.
+/// </summary>
+public sealed record ReadingProgressListResponse
+{
+    /// <summary>
+    /// Gets the stored progress records ordered by last read time (newest first).
+    /// </summary>
+    [JsonPropertyName("items")]
+    public IReadOnlyList<ReadingProgressDto> Items { get; init; } =
+        Array.Empty<ReadingProgressDto>();
+}
+
+/// <summary>
 /// Reading progress representation returned by the plugin API.
 /// </summary>
 public sealed record ReadingProgressDto

@@ -20,6 +20,17 @@ public interface IReadingProgressStore
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Lists every stored reading progress record for one user, newest first,
+    /// so clients can synchronize their "Continue reading" shelf across devices.
+    /// </summary>
+    /// <param name="userId">Owner user identifier.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>All stored progress records for the user.</returns>
+    Task<IReadOnlyList<ReadingProgressRecord>> ListProgressAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Creates or updates reading progress, detecting stale <c>lastReadAt</c>
     /// values atomically against the current server record.
     /// </summary>
