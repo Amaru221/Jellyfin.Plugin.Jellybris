@@ -2,7 +2,7 @@
 <Plugin>
   <Name>Jellybris</Name>
   <Guid>e3c8cfac-dbf7-450c-a4e4-224c8911a638</Guid>
-  <Version>0.2.3.0</Version>
+  <Version>0.2.4.0</Version>
   <TargetAbi>12.0.0.0</TargetAbi>
   <MinServerVersion>12.0.0.0</MinServerVersion>
   <MaxServerVersion>12.99.99.99</MaxServerVersion>

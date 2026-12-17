@@ -28,8 +28,8 @@ public sealed class ClientDataBlobStoreTests
         await using (var versionCommand = connection.CreateCommand())
         {
             versionCommand.CommandText = "PRAGMA user_version;";
-            Assert.Equal(4, Convert.ToInt32(await versionCommand.ExecuteScalarAsync()));
-            Assert.Equal(4, SqliteAnnotationStore.CurrentSchemaVersion);
+            Assert.Equal(SqliteAnnotationStore.CurrentSchemaVersion, Convert.ToInt32(await versionCommand.ExecuteScalarAsync()));
+            Assert.Equal(5, SqliteAnnotationStore.CurrentSchemaVersion);
         }
 
         await using (var indexCommand = connection.CreateCommand())
@@ -119,7 +119,7 @@ public sealed class ClientDataBlobStoreTests
             await connection.OpenAsync();
             await using var versionCommand = connection.CreateCommand();
             versionCommand.CommandText = "PRAGMA user_version;";
-            Assert.Equal(4, Convert.ToInt32(await versionCommand.ExecuteScalarAsync()));
+            Assert.Equal(SqliteAnnotationStore.CurrentSchemaVersion, Convert.ToInt32(await versionCommand.ExecuteScalarAsync()));
 
             await using var tableCommand = connection.CreateCommand();
             tableCommand.CommandText =

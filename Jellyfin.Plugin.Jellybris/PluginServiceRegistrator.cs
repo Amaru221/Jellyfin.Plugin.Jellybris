@@ -33,6 +33,8 @@ public sealed class PluginServiceRegistrator : IPluginServiceRegistrator
             provider.GetRequiredService<SqliteAnnotationStore>());
         serviceCollection.AddSingleton<IReadingSessionStore>(provider =>
             provider.GetRequiredService<SqliteAnnotationStore>());
+        serviceCollection.AddSingleton<IFavoriteStore>(provider =>
+            provider.GetRequiredService<SqliteAnnotationStore>());
         serviceCollection.AddSingleton<PluginConfigurationStore>();
         serviceCollection.AddSingleton<IAdminStore>(provider =>
             provider.GetRequiredService<SqliteAnnotationStore>());

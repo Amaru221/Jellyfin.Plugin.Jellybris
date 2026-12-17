@@ -39,6 +39,7 @@
                     <label class="listItem"><input id="jbBlobs" type="checkbox" /><span class="listItemBody">Client Data Blobs (ajustes del lector)</span></label>
                     <label class="listItem"><input id="jbSessions" type="checkbox" /><span class="listItemBody">Sesiones de lectura</span></label>
                     <label class="listItem"><input id="jbStatistics" type="checkbox" /><span class="listItemBody">Estadisticas</span></label>
+                    <label class="listItem"><input id="jbFavorites" type="checkbox" /><span class="listItemBody">Favoritos</span></label>
                 </div>
                 <div class="paperList" style="margin-top: 1em;">
                     <div class="listItem">
@@ -151,6 +152,7 @@
         setChecked('jbBlobs', pick(config, 'clientDataBlobsEnabled', 'ClientDataBlobsEnabled'));
         setChecked('jbSessions', pick(config, 'readingSessionsEnabled', 'ReadingSessionsEnabled'));
         setChecked('jbStatistics', pick(config, 'statisticsEnabled', 'StatisticsEnabled'));
+        setChecked('jbFavorites', pick(config, 'favoritesEnabled', 'FavoritesEnabled'));
         setValue('jbTimeout', pick(config, 'inactiveSessionTimeoutMinutes', 'InactiveSessionTimeoutMinutes'));
         setValue('jbMaxAnnotationBatch', pick(config, 'maxAnnotationChangesPerSync', 'MaxAnnotationChangesPerSync'));
         setValue('jbMaxProgressBatch', pick(config, 'maxProgressBatchSize', 'MaxProgressBatchSize'));
@@ -166,7 +168,8 @@
             ' | Progreso: ' + (pick(db, 'readingProgressCount', 'ReadingProgressCount') || 0) +
             ' | Blobs: ' + (pick(db, 'clientDataBlobsCount', 'ClientDataBlobsCount') || 0) +
             ' | Sesiones: ' + (pick(db, 'readingSessionsCount', 'ReadingSessionsCount') || 0) +
-            ' (activas: ' + (pick(db, 'activeReadingSessionsCount', 'ActiveReadingSessionsCount') || 0) + ')');
+            ' (activas: ' + (pick(db, 'activeReadingSessionsCount', 'ActiveReadingSessionsCount') || 0) + ')' +
+            ' | Favoritos: ' + (pick(db, 'favoritesCount', 'FavoritesCount') || 0));
     }
 
     async function loadStatus() {
@@ -191,6 +194,7 @@
             ClientDataBlobsEnabled: document.getElementById('jbBlobs').checked,
             ReadingSessionsEnabled: document.getElementById('jbSessions').checked,
             StatisticsEnabled: document.getElementById('jbStatistics').checked,
+            FavoritesEnabled: document.getElementById('jbFavorites').checked,
             InactiveSessionTimeoutMinutes: parseInt(document.getElementById('jbTimeout').value, 10),
             MaxAnnotationChangesPerSync: parseInt(document.getElementById('jbMaxAnnotationBatch').value, 10),
             MaxProgressBatchSize: parseInt(document.getElementById('jbMaxProgressBatch').value, 10),

@@ -14,14 +14,15 @@ public sealed class SqliteAnnotationStore :
     IReadingProgressStore,
     IClientDataBlobStore,
     IReadingSessionStore,
+    IFavoriteStore,
     IAdminStore
 {
     /// <summary>
     /// Current schema version stored in SQLite's <c>user_version</c> pragma.
     /// Version 1: Annotations; version 2: ReadingProgress; version 3:
-    /// ClientDataBlobs; version 4: ReadingSessions.
+    /// ClientDataBlobs; version 4: ReadingSessions; version 5: Favorites.
     /// </summary>
-    public const int CurrentSchemaVersion = 4;
+    public const int CurrentSchemaVersion = 5;
 
     private const string SelectColumns = """
         Id, UserId, ItemId, Kind, Format, CfiStart, CfiEnd, Page,
@@ -41,6 +42,10 @@ public sealed class SqliteAnnotationStore :
     private const string SessionSelectColumns = """
         Id, UserId, ItemId, DeviceId, StartedAt, LastActivityAt, EndedAt,
         DurationSeconds, Status
+        """;
+
+    private const string FavoriteSelectColumns = """
+        UserId, ItemId, IsFavorite, DeviceId, UpdatedAt, ServerUpdatedAt, Revision
         """;
 
     private static readonly string[] Migrations =
@@ -147,6 +152,24 @@ public sealed class SqliteAnnotationStore :
 
         CREATE INDEX IF NOT EXISTS IX_ReadingSessions_Status_LastActivityAt
             ON ReadingSessions (Status, LastActivityAt);
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS Favorites (
+            UserId TEXT NOT NULL,
+            ItemId TEXT NOT NULL,
+            IsFavorite INTEGER NOT NULL DEFAULT 0,
+            DeviceId TEXT NOT NULL DEFAULT '',
+            UpdatedAt TEXT NOT NULL,
+            ServerUpdatedAt TEXT NOT NULL,
+            Revision INTEGER NOT NULL,
+            PRIMARY KEY (UserId, ItemId)
+        );
+
+        CREATE INDEX IF NOT EXISTS IX_Favorites_UserId_UpdatedAt
+            ON Favorites (UserId, UpdatedAt);
+
+        CREATE INDEX IF NOT EXISTS IX_Favorites_UpdatedAt
+            ON Favorites (UpdatedAt);
         """
     ];
 
@@ -553,6 +576,157 @@ public sealed class SqliteAnnotationStore :
         }
 
         return new ReadingProgressWriteResult(saved, false);
+    }
+
+    /// <inheritdoc />
+    public async Task<FavoriteRecord?> GetFavoriteAsync(
+        Guid userId,
+        string itemId,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(itemId);
+        itemId = itemId.Trim();
+        await InitializeAsync(cancellationToken).ConfigureAwait(false);
+
+        await using var connection = await OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        return await GetFavoriteInternalAsync(connection, null, userId, itemId, cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<FavoriteRecord>> ListFavoritesAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default)
+    {
+        await InitializeAsync(cancellationToken).ConfigureAwait(false);
+
+        await using var connection = await OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = connection.CreateCommand();
+        command.CommandText = $"""
+            SELECT {FavoriteSelectColumns}
+            FROM Favorites
+            WHERE UserId = @UserId
+            ORDER BY UpdatedAt ASC, ItemId ASC;
+            """;
+        command.Parameters.AddWithValue("@UserId", userId.ToString("D"));
+
+        var results = new List<FavoriteRecord>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            results.Add(ReadFavoriteRecord(reader));
+        }
+
+        return results;
+    }
+
+    /// <inheritdoc />
+    public async Task<FavoriteWriteResult> UpsertFavoriteAsync(
+        FavoriteRecord favorite,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(favorite);
+        ArgumentException.ThrowIfNullOrWhiteSpace(favorite.ItemId);
+        await InitializeAsync(cancellationToken).ConfigureAwait(false);
+
+        await using var connection = await OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        using var transaction = connection.BeginTransaction();
+        var result = await UpsertFavoriteInternalAsync(
+            connection,
+            transaction,
+            favorite,
+            EnsureUtc(_clock()),
+            cancellationToken).ConfigureAwait(false);
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return result;
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<FavoriteWriteResult>> UpsertFavoriteBatchAsync(
+        IReadOnlyList<FavoriteRecord> favorites,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(favorites);
+        if (favorites.Count == 0)
+        {
+            return Array.Empty<FavoriteWriteResult>();
+        }
+
+        foreach (var favorite in favorites)
+        {
+            ArgumentNullException.ThrowIfNull(favorite);
+            ArgumentException.ThrowIfNullOrWhiteSpace(favorite.ItemId);
+        }
+
+        await InitializeAsync(cancellationToken).ConfigureAwait(false);
+
+        await using var connection = await OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        using var transaction = connection.BeginTransaction();
+        var now = EnsureUtc(_clock());
+        var results = new List<FavoriteWriteResult>(favorites.Count);
+        foreach (var favorite in favorites)
+        {
+            results.Add(await UpsertFavoriteInternalAsync(
+                connection,
+                transaction,
+                favorite,
+                now,
+                cancellationToken).ConfigureAwait(false));
+        }
+
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return results;
+    }
+
+    private static async Task<FavoriteWriteResult> UpsertFavoriteInternalAsync(
+        SqliteConnection connection,
+        SqliteTransaction transaction,
+        FavoriteRecord favorite,
+        DateTime now,
+        CancellationToken cancellationToken)
+    {
+        var itemId = favorite.ItemId.Trim();
+        var existing = await GetFavoriteInternalAsync(
+            connection,
+            transaction,
+            favorite.UserId,
+            itemId,
+            cancellationToken).ConfigureAwait(false);
+
+        var incomingUpdatedAt = favorite.UpdatedAt == default
+            ? now
+            : EnsureUtc(favorite.UpdatedAt);
+
+        // A client whose updatedAt is older than the stored value is working
+        // from a stale snapshot: return the current server state so the client
+        // can reconcile instead of overwriting a newer toggle.
+        if (existing is not null && existing.UpdatedAt > incomingUpdatedAt)
+        {
+            return new FavoriteWriteResult(existing, true);
+        }
+
+        var saved = favorite with
+        {
+            UserId = favorite.UserId,
+            ItemId = itemId,
+            DeviceId = favorite.DeviceId ?? string.Empty,
+            UpdatedAt = incomingUpdatedAt,
+            ServerUpdatedAt = now,
+            Revision = (existing?.Revision ?? 0) + 1
+        };
+
+        if (existing is null)
+        {
+            await InsertFavoriteAsync(connection, transaction, saved, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        else
+        {
+            await UpdateFavoriteAsync(connection, transaction, saved, cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        return new FavoriteWriteResult(saved, false);
     }
 
     /// <inheritdoc />
@@ -978,6 +1152,8 @@ public sealed class SqliteAnnotationStore :
             ReadingSessionsCount = await CountRowsAsync(connection, "ReadingSessions", cancellationToken)
                 .ConfigureAwait(false),
             ActiveReadingSessionsCount = await CountActiveSessionsAsync(connection, cancellationToken)
+                .ConfigureAwait(false),
+            FavoritesCount = await CountRowsAsync(connection, "Favorites", cancellationToken)
                 .ConfigureAwait(false)
         };
         return diagnostics;
@@ -1404,6 +1580,91 @@ public sealed class SqliteAnnotationStore :
         LastReadAt = ParseUtc(reader.GetString(12)),
         UpdatedAt = ParseUtc(reader.GetString(13)),
         Revision = reader.GetInt32(14)
+    };
+
+    private static async Task<FavoriteRecord?> GetFavoriteInternalAsync(
+        SqliteConnection connection,
+        SqliteTransaction? transaction,
+        Guid userId,
+        string itemId,
+        CancellationToken cancellationToken)
+    {
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = $"""
+            SELECT {FavoriteSelectColumns}
+            FROM Favorites
+            WHERE UserId = @UserId AND ItemId = @ItemId;
+            """;
+        command.Parameters.AddWithValue("@UserId", userId.ToString("D"));
+        command.Parameters.AddWithValue("@ItemId", itemId);
+
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        return await reader.ReadAsync(cancellationToken).ConfigureAwait(false)
+            ? ReadFavoriteRecord(reader)
+            : null;
+    }
+
+    private static async Task InsertFavoriteAsync(
+        SqliteConnection connection,
+        SqliteTransaction transaction,
+        FavoriteRecord favorite,
+        CancellationToken cancellationToken)
+    {
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = """
+            INSERT INTO Favorites (
+                UserId, ItemId, IsFavorite, DeviceId, UpdatedAt, ServerUpdatedAt, Revision
+            ) VALUES (
+                @UserId, @ItemId, @IsFavorite, @DeviceId, @UpdatedAt, @ServerUpdatedAt, @Revision
+            );
+            """;
+        BindFavoriteRecord(command, favorite);
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task UpdateFavoriteAsync(
+        SqliteConnection connection,
+        SqliteTransaction transaction,
+        FavoriteRecord favorite,
+        CancellationToken cancellationToken)
+    {
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = """
+            UPDATE Favorites SET
+                IsFavorite = @IsFavorite,
+                DeviceId = @DeviceId,
+                UpdatedAt = @UpdatedAt,
+                ServerUpdatedAt = @ServerUpdatedAt,
+                Revision = @Revision
+            WHERE UserId = @UserId AND ItemId = @ItemId;
+            """;
+        BindFavoriteRecord(command, favorite);
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private static void BindFavoriteRecord(SqliteCommand command, FavoriteRecord favorite)
+    {
+        command.Parameters.AddWithValue("@UserId", favorite.UserId.ToString("D"));
+        command.Parameters.AddWithValue("@ItemId", favorite.ItemId);
+        command.Parameters.AddWithValue("@IsFavorite", favorite.IsFavorite ? 1 : 0);
+        command.Parameters.AddWithValue("@DeviceId", favorite.DeviceId);
+        command.Parameters.AddWithValue("@UpdatedAt", FormatUtc(favorite.UpdatedAt));
+        command.Parameters.AddWithValue("@ServerUpdatedAt", FormatUtc(favorite.ServerUpdatedAt));
+        command.Parameters.AddWithValue("@Revision", favorite.Revision);
+    }
+
+    private static FavoriteRecord ReadFavoriteRecord(SqliteDataReader reader) => new()
+    {
+        UserId = Guid.Parse(reader.GetString(0)),
+        ItemId = reader.GetString(1),
+        IsFavorite = reader.GetInt32(2) != 0,
+        DeviceId = reader.GetString(3),
+        UpdatedAt = ParseUtc(reader.GetString(4)),
+        ServerUpdatedAt = ParseUtc(reader.GetString(5)),
+        Revision = reader.GetInt32(6)
     };
 
     private static async Task<ClientDataBlobRecord?> GetBlobInternalAsync(

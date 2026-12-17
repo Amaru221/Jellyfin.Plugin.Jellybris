@@ -64,6 +64,11 @@ public sealed class AdminDatabaseDiagnosticsDto
     /// Gets or sets the number of currently active reading sessions.
     /// </summary>
     public int ActiveReadingSessionsCount { get; set; }
+
+    /// <summary>
+    /// Gets or sets the number of stored favorite records (including tombstones).
+    /// </summary>
+    public int FavoritesCount { get; set; }
 }
 
 /// <summary>
@@ -122,6 +127,9 @@ public sealed class AdminConfigurationDto
     /// <summary>Gets or sets whether statistics are enabled.</summary>
     public bool StatisticsEnabled { get; set; }
 
+    /// <summary>Gets or sets whether favorites are enabled.</summary>
+    public bool FavoritesEnabled { get; set; }
+
     /// <summary>Gets or sets the inactivity timeout in minutes.</summary>
     public int InactiveSessionTimeoutMinutes { get; set; }
 
@@ -158,6 +166,9 @@ public sealed class AdminConfigurationUpdateRequest
 
     /// <summary>Gets or sets the statistics module toggle.</summary>
     public bool? StatisticsEnabled { get; set; }
+
+    /// <summary>Gets or sets the favorites module toggle.</summary>
+    public bool? FavoritesEnabled { get; set; }
 
     /// <summary>Gets or sets the inactivity timeout in minutes.</summary>
     public int? InactiveSessionTimeoutMinutes { get; set; }

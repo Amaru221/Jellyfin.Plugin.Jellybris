@@ -69,6 +69,11 @@ public class PluginConfiguration : BasePluginConfiguration
     public bool StatisticsEnabled { get; set; } = true;
 
     /// <summary>
+    /// Gets or sets a value indicating whether favorites endpoints are enabled.
+    /// </summary>
+    public bool FavoritesEnabled { get; set; } = true;
+
+    /// <summary>
     /// Gets or sets the inactivity timeout in minutes after which the scheduled
     /// task closes active reading sessions. Defaults to 30 minutes.
     /// </summary>
