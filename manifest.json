@@ -3,17 +3,17 @@
     "guid":  "e3c8cfac-dbf7-450c-a4e4-224c8911a638",
     "name":  "Jellybris",
     "description":  "Sincroniza entre dispositivos las anotaciones, el progreso de lectura, los datos del cliente y las sesiones de lectura de Jellybris mediante Jellyfin.",
-    "overview":  "Sincroniza entre dispositivos las anotaciones, el progreso de lectura en 3 niveles, los blobs de cliente, las sesiones de lectura y las estadisticas de Jellybris mediante Jellyfin.",
+    "overview":  "Sincroniza entre dispositivos las anotaciones, el progreso de lectura en 3 niveles con listado completo para Continuar Leyendo, los favoritos por usuario, los blobs de cliente, las sesiones de lectura y las estadisticas de Jellybris mediante Jellyfin.",
     "owner":  "Amaru221",
     "category":  "General",
     "versions":  [
                      {
-                         "version":  "0.2.3.0",
-                         "changelog":  "Release 0.2.3.0 del plugin Jellybris: anotaciones, progreso de lectura en 3 niveles y por lotes con conflicto 409, blobs JSON opacos (incluido blob global reservado para ajustes del lector), sesiones de lectura con cierre automatico por inactividad, estadisticas por usuario, panel de administracion en el dashboard (estado/version/ABI, modulos, limites, timeout, backup/restore y diagnostico SQLite), serializacion de kind en minusculas compatible con todos los serializadores de Jellyfin, SQLite v4 y empaquetado.",
+                         "version":  "0.2.4.0",
+                         "changelog":  "Release 0.2.4.0 del plugin Jellybris: anotaciones, progreso de lectura en 3 niveles y por lotes con conflicto 409, listado GET /Jellybris/Progress para sincronizar Continuar Leyendo entre dispositivos, favoritos por usuario con tombstones y conflicto 409 (GET/PUT /Jellybris/Favorites y batch), blobs JSON opacos (incluido blob global reservado para ajustes del lector), sesiones de lectura con cierre automatico por inactividad, estadisticas por usuario, panel de administracion en el dashboard (estado/version/ABI, modulos, limites, timeout, backup/restore y diagnostico SQLite), serializacion de kind en minusculas compatible con todos los serializadores de Jellyfin, SQLite v5 y empaquetado.",
                          "targetAbi":  "12.0.0.0",
-                         "sourceUrl":  "https://github.com/Amaru221/Jellyfin.Plugin.Jellybris/releases/download/v0.2.3.0/Jellyfin.Plugin.Jellybris-0.2.3.0.zip",
-                         "checksum":  "7c657c3b338193132c6acbc99730fcbc",
-                         "timestamp":  "2026-12-16T19:03:30Z"
+                         "sourceUrl":  "https://github.com/Amaru221/Jellyfin.Plugin.Jellybris/releases/download/v0.2.4.0/Jellyfin.Plugin.Jellybris-0.2.4.0.zip",
+                         "checksum":  "fb684d3d03335bf5d77aaffbc43616d5",
+                         "timestamp":  "2026-12-17T12:05:23Z"
                      }
                  ]
 }
