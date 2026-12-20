@@ -25,6 +25,18 @@ public sealed class BlobsController : ControllerBase
     /// </summary>
     public static readonly Guid GlobalSettingsItemId = Guid.Parse("6a8a7f1e-4b1c-4c3c-9a3a-6a8a7f1e4b1c");
 
+    /// <summary>
+    /// Reserved blob key for the synced achievements payload (unlocked phases,
+    /// counters and compact daily activity), not tied to a library item.
+    /// </summary>
+    public static readonly Guid AchievementsGlobalItemId = Guid.Parse("b7c2f1a4-3e5d-4a6b-8c9d-0e1f2a3b4c5d");
+
+    /// <summary>
+    /// Reserved blob key for synced per-item user ratings, not tied to a
+    /// library item.
+    /// </summary>
+    public static readonly Guid RatingsGlobalItemId = Guid.Parse("c8d3e2b5-4f6a-4b7c-9d0e-1f2a3b4c5d6e");
+
     private const string UserIdClaimType = "Jellyfin-UserId";
 
     private readonly IClientDataBlobStore _store;
@@ -280,6 +292,8 @@ public sealed class BlobsController : ControllerBase
 
     private bool CanAccessItem(Guid userId, Guid itemId) =>
         itemId == GlobalSettingsItemId ||
+        itemId == AchievementsGlobalItemId ||
+        itemId == RatingsGlobalItemId ||
         _libraryManager.GetItemById<BaseItem>(itemId, userId) is not null;
 
     private static DateTime EnsureUtc(DateTime value) => value.Kind switch

@@ -194,6 +194,45 @@ public sealed class ClientDataBlobControllerTests
     }
 
     [Fact]
+    public async Task AchievementsAndRatingsBlobs_AreAccessibleWithoutLibraryItem()
+    {
+        using var fixture = new ControllerFixture();
+        var controller = fixture.CreateController(UserA);
+
+        foreach (var reserved in new[]
+        {
+            BlobsController.AchievementsGlobalItemId,
+            BlobsController.RatingsGlobalItemId
+        })
+        {
+            var id = reserved.ToString("D");
+            Assert.Null(await fixture.Store.GetBlobAsync(UserA, id));
+
+            var payload = reserved == BlobsController.AchievementsGlobalItemId
+                ? """{"schemaVersion":1,"kind":"achievements","achievements":{}}"""
+                : """{"schemaVersion":1,"kind":"ratings","ratings":{}}""";
+            var created = AssertOk(await controller.Put(id, NewRequest(payload)));
+            Assert.Equal(id, created.ItemId);
+            Assert.Equal(UserA, created.UserId);
+
+            var loaded = AssertOk(await controller.Get(id));
+            Assert.Equal(created.Revision, loaded.Revision);
+            Assert.Equal(payload, loaded.Data.GetRawText());
+
+            var batch = AssertOk(await controller.PutBatch(new ClientDataBlobBatchRequest
+            {
+                Changes = new[]
+                {
+                    NewEntry(reserved, payload, fixture.Clock.UtcNow.AddSeconds(1))
+                }
+            }));
+            Assert.Equal(1, batch.Applied);
+            Assert.Equal(0, batch.Conflicts);
+            Assert.Null(await fixture.Store.GetBlobAsync(UserB, id));
+        }
+    }
+
+    [Fact]
     public async Task Put_Returns409WithCurrentServerBlobWhenUpdatedAtIsStale()
     {
         using var fixture = new ControllerFixture();

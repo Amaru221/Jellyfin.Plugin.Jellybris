@@ -18,7 +18,7 @@
 - Antes de leer o escribir se comprueba el acceso al elemento mediante
   `ILibraryManager.GetItemById<BaseItem>(itemId, userId)`.
 - Excepción controlada para los ajustes globales del cliente: el GUID reservado
-  `6a8a7f1e-4b1c-4c3c-9a3a-6a8a7f1e4b1c` (`BlobsController.GlobalSettingsItemId`)
+  `6a8a7f1e-4b1c-4c3c-9a3a-6a8a7f1e4b1c` (`BlobsController.GlobalSettingsItemId`), `b7c2f1a4-3e5d-4a6b-8c9d-0e1f2a3b4c5d` (`BlobsController.AchievementsGlobalItemId`) y `c8d3e2b5-4f6a-4b7c-9d0e-1f2a3b4c5d6e` (`BlobsController.RatingsGlobalItemId`)
   es accesible para cualquier usuario autenticado sin pertenecer a la
   biblioteca. Se usa para preferencias globales como los ajustes del lector.
 - La clave primaria de almacenamiento es `(UserId, ItemId)`: cada usuario tiene
