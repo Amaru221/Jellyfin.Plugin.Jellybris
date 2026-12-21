@@ -31,6 +31,7 @@
   <ItemGroup>
     <Content Include="..\Jellyfin.Plugin.Jellybris\plugin.xml" Link="plugin.xml" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\Jellyfin.Plugin.Jellybris\meta.json" Link="meta.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\manifest.json" Link="manifest.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

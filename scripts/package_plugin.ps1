@@ -78,6 +78,38 @@ $zipFileName = Split-Path $zipPath -Leaf
 
 $md5 = (Get-FileHash -Path $zipPath -Algorithm MD5).Hash.ToLowerInvariant()
 $timestamp = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
+$changelog = "Release $version del plugin Jellybris: panel de administracion redisenado en el dashboard (interfaz adaptable clara/oscura, tarjetas de estado, interruptores de modulos con descripciones, validacion en vivo, timeout con presets, diagnostico SQLite con desglose de almacenamiento, backup/restore con confirmacion y selector de archivos, avisos y estado de cambios sin guardar), conservacion de modulos y configuracion al actualizar el plugin mediante snapshot independiente de la version, informacion de logros y valoraciones, y todas las funciones de sincronizacion de anotaciones, progreso, favoritos, blobs, sesiones y estadisticas."
+
+$newVersion = [ordered]@{
+    version    = $version
+    changelog  = $changelog
+    targetAbi  = $targetAbi
+    sourceUrl  = "https://github.com/Amaru221/Jellyfin.Plugin.Jellybris/releases/download/v$version/$zipFileName"
+    checksum   = $md5
+    timestamp  = $timestamp
+}
+
+# Keep the full release history declared in the Jellyfin repository manifest.
+# Existing entries are preserved verbatim; repackaging the same version replaces
+# only that version's entry and puts it first.
+$manifestPath = Join-Path $root 'manifest.json'
+$existingVersions = @()
+if (Test-Path $manifestPath) {
+    try {
+        $existingRaw = Get-Content -Path $manifestPath -Raw -Encoding UTF8
+        $existingParsed = $existingRaw | ConvertFrom-Json
+        $existingPlugin = @($existingParsed) | Select-Object -First 1
+        if ($null -ne $existingPlugin -and $null -ne $existingPlugin.versions) {
+            $existingVersions = @($existingPlugin.versions | Where-Object {
+                $null -ne $_ -and $_.version -and $_.version -ne $version
+            })
+        }
+    } catch {
+        Write-Warning "Could not read previous manifest versions: $($_.Exception.Message)"
+    }
+}
+
+$versions = @($newVersion) + $existingVersions
 $manifestItem = [ordered]@{
     guid        = $guid
     name        = $name
@@ -85,22 +117,14 @@ $manifestItem = [ordered]@{
     overview    = 'Sincroniza entre dispositivos las anotaciones, el progreso de lectura en 3 niveles con listado completo para Continuar Leyendo, los favoritos por usuario, los blobs de cliente (ajustes del lector, logros y valoraciones), las sesiones de lectura y las estadisticas de Jellybris mediante Jellyfin. Incluye panel de administracion redisenado y conserva la configuracion al actualizar.'
     owner       = $owner
     category    = $category
-    versions    = @(
-        [ordered]@{
-            version    = $version
-            changelog  = "Release $version del plugin Jellybris: panel de administracion redisenado en el dashboard (interfaz adaptable clara/oscura, tarjetas de estado, interruptores de modulos con descripciones, validacion en vivo, timeout con presets, diagnostico SQLite con desglose de almacenamiento, backup/restore con confirmacion y selector de archivos, avisos y estado de cambios sin guardar), conservacion de modulos y configuracion al actualizar el plugin mediante snapshot independiente de la version, informacion de logros y valoraciones, y todas las funciones de sincronizacion de anotaciones, progreso, favoritos, blobs, sesiones y estadisticas."
-            targetAbi  = $targetAbi
-            sourceUrl  = "https://github.com/Amaru221/Jellyfin.Plugin.Jellybris/releases/download/v$version/$zipFileName"
-            checksum   = $md5
-            timestamp  = $timestamp
-        }
-    )
+    versions    = $versions
 }
+
 # PowerShell 5.1 unwraps a single-element array with ConvertTo-Json, so wrap
 # the object manually to keep manifest.json as a JSON array for Jellyfin.
 $manifestJson = "[`n" + ($manifestItem | ConvertTo-Json -Depth 8) + "`n]`n"
 [System.IO.File]::WriteAllText(
-    (Join-Path $root 'manifest.json'),
+    $manifestPath,
     $manifestJson,
     (New-Object System.Text.UTF8Encoding($false))
 )

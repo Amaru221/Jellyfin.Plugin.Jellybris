@@ -56,4 +56,38 @@ public sealed class PluginManifestTests
     {
         Assert.Equal(Plugin.PluginVersion, typeof(Plugin).Assembly.GetName().Version);
     }
+
+    [Fact]
+    public void RepositoryManifest_DeclaresCurrentAndPreviousVersions()
+    {
+        using var document = JsonDocument.Parse(
+            File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "manifest.json")));
+        var root = Assert.IsType<JsonElement>(document.RootElement);
+        Assert.Equal(JsonValueKind.Array, root.ValueKind);
+        var plugin = root.EnumerateArray().Single();
+        Assert.Equal(ExpectedGuid, plugin.GetProperty("guid").GetGuid());
+
+        var versions = plugin.GetProperty("versions").EnumerateArray().ToList();
+        Assert.True(versions.Count >= 10);
+        var names = versions.Select(v => v.GetProperty("version").GetString()!).ToList();
+        Assert.Equal(names.Count, names.Distinct().Count());
+        Assert.Equal(Plugin.PluginVersion.ToString(4), names[0]);
+        foreach (var expected in new[]
+                 {
+                     "0.1.0.0", "0.1.0.1", "0.1.0.2", "0.2.0.0", "0.2.1.0",
+                     "0.2.2.0", "0.2.3.0", "0.2.4.0", "0.2.5.0"
+                 })
+        {
+            Assert.Contains(expected, names);
+        }
+
+        foreach (var version in versions)
+        {
+            Assert.StartsWith("https://github.com/Amaru221/Jellyfin.Plugin.Jellybris/releases/download/v", version.GetProperty("sourceUrl").GetString());
+            Assert.Matches("^[0-9a-f]{32}$", version.GetProperty("checksum").GetString()!);
+            Assert.False(string.IsNullOrWhiteSpace(version.GetProperty("changelog").GetString()));
+            Assert.Equal("12.0.0.0", version.GetProperty("targetAbi").GetString());
+            Assert.False(string.IsNullOrWhiteSpace(version.GetProperty("timestamp").GetString()));
+        }
+    }
 }

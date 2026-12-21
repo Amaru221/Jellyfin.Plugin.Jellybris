@@ -112,3 +112,5 @@ Pasos en Jellyfin:
   repositorio de Jellybris).
 
 > **Actualizar el plugin:** los m?dulos activados, el timeout y los l?mites se conservan al reemplazar el ZIP por una versi?n nueva. El plugin guarda adem?s un snapshot en `<Jellyfin DataPath>/Jellybris/configuration-snapshot.json` para restaurar los ajustes si Jellyfin recrea la configuraci?n con valores por defecto.
+
+> **Histórico de versiones:** `manifest.json` declara todas las versiones publicadas (de la más reciente a la más antigua) con su changelog, `targetAbi`, URL de descarga y checksum MD5. `scripts/package_plugin.ps1` conserva las entradas existentes al empaquetar una versión nueva y solo reemplaza la entrada de la versión que se vuelve a empaquetar.
