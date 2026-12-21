@@ -42,6 +42,29 @@ public sealed class AdminController : ControllerBase
     }
 
     /// <summary>
+    /// Serves the standalone admin UI document loaded by the dashboard iframe.
+    /// It contains only static HTML/CSS/JS; all data endpoints remain protected.
+    /// </summary>
+    /// <returns>Embedded admin UI HTML document.</returns>
+    [HttpGet("Ui")]
+    [AllowAnonymous]
+    public IActionResult GetUi()
+    {
+        Response.Headers["Cache-Control"] = "no-store, no-cache, must-revalidate";
+        Response.Headers["Pragma"] = "no-cache";
+        Response.Headers["Expires"] = "0";
+        var assembly = typeof(Plugin).Assembly;
+        using var stream = assembly.GetManifestResourceStream(Plugin.AdminUiResource);
+        if (stream is null)
+        {
+            return NotFound();
+        }
+
+        using var reader = new StreamReader(stream);
+        return Content(reader.ReadToEnd(), "text/html; charset=utf-8");
+    }
+
+    /// <summary>
     /// Gets plugin status, module toggles, effective limits and database diagnostics.
     /// </summary>
     /// <param name="cancellationToken">Cancellation token.</param>

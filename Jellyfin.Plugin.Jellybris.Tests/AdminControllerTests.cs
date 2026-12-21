@@ -50,6 +50,9 @@ public sealed class AdminControllerTests
         Assert.Equal(
             "Restore",
             GetMethod(nameof(AdminController.Restore)).GetCustomAttribute<HttpPostAttribute>(false)!.Template);
+        var ui = GetMethod(nameof(AdminController.GetUi));
+        Assert.Equal("Ui", ui.GetCustomAttribute<HttpGetAttribute>(false)!.Template);
+        Assert.NotNull(ui.GetCustomAttribute<AllowAnonymousAttribute>(false));
     }
 
     [Fact]
@@ -58,26 +61,35 @@ public sealed class AdminControllerTests
         var assembly = typeof(Plugin).Assembly;
         Assert.Contains(typeof(IHasWebPages), typeof(Plugin).GetInterfaces());
         Assert.Contains(Plugin.ConfigurationPageResource, assembly.GetManifestResourceNames());
+        Assert.Contains(Plugin.AdminUiResource, assembly.GetManifestResourceNames());
 
         using var stream = assembly.GetManifestResourceStream(Plugin.ConfigurationPageResource);
         Assert.NotNull(stream);
         using var reader = new StreamReader(stream!);
         var html = reader.ReadToEnd();
-        Assert.Contains("Jellybris/Admin", html);
         Assert.Contains("jellybrisConfigPage", html);
-        Assert.Contains("jb-i-trophy", html);
-        Assert.Contains("Logros y valoraciones", html);
-        Assert.Contains("Configuraci\u00f3n persistente", html);
+        Assert.Contains("Jellybris/Admin/Ui?v=0.2.6.2", html);
+        Assert.Contains("<iframe", html);
 
-        // Jellyfin 12.4 extracts only the div[data-role="page"] subtree before
-        // injecting the plugin view, so styles, icon sprite and script must live
-        // inside that root element.
-        var rootIndex = html.IndexOf("id=\"jellybrisConfigPage\"", StringComparison.Ordinal);
-        var scriptIndex = html.IndexOf("<script>", StringComparison.Ordinal);
-        var lastDivClose = html.LastIndexOf("</div>", StringComparison.Ordinal);
+        using var uiStream = assembly.GetManifestResourceStream(Plugin.AdminUiResource);
+        Assert.NotNull(uiStream);
+        using var uiReader = new StreamReader(uiStream!);
+        var uiHtml = uiReader.ReadToEnd();
+        Assert.Contains("Jellybris/Admin", uiHtml);
+        Assert.Contains("jellybrisConfigPage", uiHtml);
+        Assert.Contains("jb-i-trophy", uiHtml);
+        Assert.Contains("Logros y valoraciones", uiHtml);
+        Assert.Contains("Configuraci\u00f3n persistente", uiHtml);
+        Assert.Contains("window.parent.ApiClient", uiHtml);
+
+        // The dashboard iframe loads a complete standalone document; its style,
+        // icon sprite and script live inside the page root as well.
+        var rootIndex = uiHtml.IndexOf("id=\"jellybrisConfigPage\"", StringComparison.Ordinal);
+        var scriptIndex = uiHtml.IndexOf("<script>", StringComparison.Ordinal);
+        var lastDivClose = uiHtml.LastIndexOf("</div>", StringComparison.Ordinal);
         Assert.True(rootIndex >= 0);
-        Assert.True(html.IndexOf("<style>", StringComparison.Ordinal) > rootIndex);
-        Assert.True(html.IndexOf("<svg xmlns=\"http://www.w3.org/2000/svg\"", StringComparison.Ordinal) > rootIndex);
+        Assert.True(uiHtml.IndexOf("<style>", StringComparison.Ordinal) > rootIndex);
+        Assert.True(uiHtml.IndexOf("<svg xmlns=\"http://www.w3.org/2000/svg\"", StringComparison.Ordinal) > rootIndex);
         Assert.True(scriptIndex > rootIndex);
         Assert.True(lastDivClose > scriptIndex);
 
@@ -95,7 +107,8 @@ public sealed class AdminControllerTests
             paths.SetupGet(p => p.TempDirectory).Returns(temp);
             var plugin = new Plugin(paths.Object, new Mock<IXmlSerializer>().Object);
             var page = Assert.Single(plugin.GetPages());
-            Assert.Equal("Jellybris", page.Name);
+            Assert.Equal("JellybrisAdmin", page.Name);
+            Assert.Equal("Jellybris", page.DisplayName);
             Assert.Equal(Plugin.ConfigurationPageResource, page.EmbeddedResourcePath);
             Assert.False(page.EnableInMainMenu);
         }
@@ -103,6 +116,24 @@ public sealed class AdminControllerTests
         {
             Directory.Delete(temp, true);
         }
+    }
+
+    [Fact]
+    public void AdminUi_ReturnsStandaloneDocumentWithNoCacheHeaders()
+    {
+        using var fixture = new AdminFixture();
+        var controller = fixture.CreateAdminController();
+        controller.ControllerContext = new ControllerContext
+        {
+            HttpContext = new DefaultHttpContext()
+        };
+
+        var result = Assert.IsType<ContentResult>(controller.GetUi());
+
+        Assert.Equal("text/html; charset=utf-8", result.ContentType);
+        Assert.Contains("jellybrisConfigPage", result.Content);
+        Assert.Contains("window.parent.ApiClient", result.Content);
+        Assert.Contains("no-store", controller.Response.Headers.CacheControl.ToString());
     }
 
     [Fact]

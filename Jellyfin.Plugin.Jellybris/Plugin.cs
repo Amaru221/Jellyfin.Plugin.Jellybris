@@ -25,7 +25,7 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
     /// <summary>
     /// Plugin semantic version (four-part Jellyfin format).
     /// </summary>
-    public static readonly Version PluginVersion = new(0, 2, 6, 1);
+    public static readonly Version PluginVersion = new(0, 2, 6, 2);
 
     private readonly PluginConfigurationSnapshot _configurationSnapshot;
 
@@ -89,6 +89,12 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
     public const string ConfigurationPageResource =
         "Jellyfin.Plugin.Jellybris.Configuration.configPage.html";
 
+    /// <summary>
+    /// Embedded standalone admin UI document loaded inside the dashboard iframe.
+    /// </summary>
+    public const string AdminUiResource =
+        "Jellyfin.Plugin.Jellybris.Configuration.configUi.html";
+
     /// <inheritdoc />
     public IEnumerable<PluginPageInfo> GetPages()
     {
@@ -96,7 +102,7 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
         {
             new PluginPageInfo
             {
-                Name = PluginName,
+                Name = "JellybrisAdmin",
                 DisplayName = PluginName,
                 EmbeddedResourcePath = ConfigurationPageResource
             }

@@ -4,7 +4,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <AssemblyName>Jellyfin.Plugin.Jellybris</AssemblyName>
     <RootNamespace>Jellyfin.Plugin.Jellybris</RootNamespace>
-    <Version>0.2.6.1</Version>
+    <Version>0.2.6.2</Version>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -38,6 +38,7 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
     <EmbeddedResource Include="Configuration\configPage.html" />
+    <EmbeddedResource Include="Configuration\configUi.html" />
   </ItemGroup>
 
 </Project>

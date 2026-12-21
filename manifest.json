@@ -8,6 +8,14 @@
     "category":  "General",
     "versions":  [
                      {
+                         "version":  "0.2.6.2",
+                         "changelog":  "Release 0.2.6.2 del plugin Jellybris: panel de administracion redisenado en el dashboard (interfaz adaptable clara/oscura, tarjetas de estado, interruptores de modulos con descripciones, validacion en vivo, timeout con presets, diagnostico SQLite con desglose de almacenamiento, backup/restore con confirmacion y selector de archivos, avisos y estado de cambios sin guardar), panel de administracion cargado en un iframe propio con URL versionada (compatible con Jellyfin 12.4 y con cache-busting), correccion del cargador de paginas y conservacion de la configuracion, conservacion de modulos y configuracion al actualizar mediante snapshot independiente de la version, informacion de logros y valoraciones, y todas las funciones de sincronizacion de anotaciones, progreso, favoritos, blobs, sesiones y estadisticas.",
+                         "targetAbi":  "12.0.0.0",
+                         "sourceUrl":  "https://github.com/Amaru221/Jellyfin.Plugin.Jellybris/releases/download/v0.2.6.2/Jellyfin.Plugin.Jellybris-0.2.6.2.zip",
+                         "checksum":  "4e5d4b7bc97ce3ec5b6efa8474b14ee4",
+                         "timestamp":  "2026-12-21T10:29:20Z"
+                     },
+                     {
                          "version":  "0.2.6.1",
                          "changelog":  "Release 0.2.6.1 del plugin Jellybris: panel de administracion redisenado en el dashboard (interfaz adaptable clara/oscura, tarjetas de estado, interruptores de modulos con descripciones, validacion en vivo, timeout con presets, diagnostico SQLite con desglose de almacenamiento, backup/restore con confirmacion y selector de archivos, avisos y estado de cambios sin guardar), correccion de compatibilidad con el cargador de paginas de Jellyfin 12.4 (estilos, iconos y script dentro del contenedor data-role=page), conservacion de modulos y configuracion al actualizar mediante snapshot independiente de la version, informacion de logros y valoraciones, y todas las funciones de sincronizacion de anotaciones, progreso, favoritos, blobs, sesiones y estadisticas.",
                          "targetAbi":  "12.0.0.0",
