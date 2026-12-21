@@ -1,92 +1,100 @@
 [
-    {
-        "guid": "e3c8cfac-dbf7-450c-a4e4-224c8911a638",
-        "name": "Jellybris",
-        "description": "Sincroniza entre dispositivos las anotaciones, el progreso de lectura, los datos del cliente y las sesiones de lectura de Jellybris mediante Jellyfin.",
-        "overview": "Sincroniza entre dispositivos las anotaciones, el progreso de lectura en 3 niveles con listado completo para Continuar Leyendo, los favoritos por usuario, los blobs de cliente (ajustes del lector, logros y valoraciones), las sesiones de lectura y las estadisticas de Jellybris mediante Jellyfin. Incluye panel de administracion redisenado y conserva la configuracion al actualizar.",
-        "owner": "Amaru221",
-        "category": "General",
-        "versions": [
-            {
-                "version": "0.2.6.0",
-                "changelog": "Release 0.2.6.0 del plugin Jellybris: panel de administracion redisenado en el dashboard (interfaz adaptable clara/oscura, tarjetas de estado, interruptores de modulos con descripciones, validacion en vivo, timeout con presets, diagnostico SQLite con desglose de almacenamiento, backup/restore con confirmacion y selector de archivos, avisos y estado de cambios sin guardar), conservacion de modulos y configuracion al actualizar el plugin mediante snapshot independiente de la version, informacion de logros y valoraciones, y todas las funciones de sincronizacion de anotaciones, progreso, favoritos, blobs, sesiones y estadisticas.",
-                "targetAbi": "12.0.0.0",
-                "sourceUrl": "https://github.com/Amaru221/Jellyfin.Plugin.Jellybris/releases/download/v0.2.6.0/Jellyfin.Plugin.Jellybris-0.2.6.0.zip",
-                "checksum": "76e71cc073661efa4c948088a5508db7",
-                "timestamp": "2026-12-21T10:06:34Z"
-            },
-            {
-                "version": "0.2.5.0",
-                "changelog": "Release 0.2.5.0 del plugin Jellybris: anotaciones, progreso de lectura en 3 niveles y por lotes con conflicto 409, blobs globales reservados para logros y valoraciones de usuario, listado GET /Jellybris/Progress para sincronizar Continuar Leyendo entre dispositivos, favoritos por usuario con tombstones y conflicto 409 (GET/PUT /Jellybris/Favorites y batch), blobs JSON opacos (incluidos blobs globales reservados para ajustes del lector, logros y valoraciones), sesiones de lectura con cierre automatico por inactividad, estadisticas por usuario, panel de administracion en el dashboard (estado/version/ABI, modulos, limites, timeout, backup/restore y diagnostico SQLite), serializacion de kind en minusculas compatible con todos los serializadores de Jellyfin, SQLite v5 y empaquetado.",
-                "targetAbi": "12.0.0.0",
-                "sourceUrl": "https://github.com/Amaru221/Jellyfin.Plugin.Jellybris/releases/download/v0.2.5.0/Jellyfin.Plugin.Jellybris-0.2.5.0.zip",
-                "checksum": "7757466064da85f89137c12ca8a73496",
-                "timestamp": "2026-12-20T16:05:11Z"
-            },
-            {
-                "version": "0.2.4.0",
-                "changelog": "Release 0.2.4.0 del plugin Jellybris: anotaciones, progreso de lectura en 3 niveles y por lotes con conflicto 409, listado GET /Jellybris/Progress para sincronizar Continuar Leyendo entre dispositivos, favoritos por usuario con tombstones y conflicto 409 (GET/PUT /Jellybris/Favorites y batch), blobs JSON opacos (incluido blob global reservado para ajustes del lector), sesiones de lectura con cierre automatico por inactividad, estadisticas por usuario, panel de administracion en el dashboard (estado/version/ABI, modulos, limites, timeout, backup/restore y diagnostico SQLite), serializacion de kind en minusculas compatible con todos los serializadores de Jellyfin, SQLite v5 y empaquetado.",
-                "targetAbi": "12.0.0.0",
-                "sourceUrl": "https://github.com/Amaru221/Jellyfin.Plugin.Jellybris/releases/download/v0.2.4.0/Jellyfin.Plugin.Jellybris-0.2.4.0.zip",
-                "checksum": "fb684d3d03335bf5d77aaffbc43616d5",
-                "timestamp": "2026-12-17T12:05:23Z"
-            },
-            {
-                "version": "0.2.3.0",
-                "changelog": "Release 0.2.3.0 del plugin Jellybris: anotaciones, progreso de lectura en 3 niveles y por lotes con conflicto 409, blobs JSON opacos (incluido blob global reservado para ajustes del lector), sesiones de lectura con cierre automatico por inactividad, estadisticas por usuario, panel de administracion en el dashboard (estado/version/ABI, modulos, limites, timeout, backup/restore y diagnostico SQLite), serializacion de kind en minusculas compatible con todos los serializadores de Jellyfin, SQLite v4 y empaquetado.",
-                "targetAbi": "12.0.0.0",
-                "sourceUrl": "https://github.com/Amaru221/Jellyfin.Plugin.Jellybris/releases/download/v0.2.3.0/Jellyfin.Plugin.Jellybris-0.2.3.0.zip",
-                "checksum": "7c657c3b338193132c6acbc99730fcbc",
-                "timestamp": "2026-12-16T19:03:30Z"
-            },
-            {
-                "version": "0.2.2.0",
-                "changelog": "Release 0.2.2.0 del plugin Jellybris: anotaciones, progreso de lectura en 3 niveles y por lotes con conflicto 409, blobs JSON opacos (incluido blob global reservado para ajustes del lector), sesiones de lectura con cierre automatico por inactividad, estadisticas por usuario, panel de administracion en el dashboard (estado/version/ABI, modulos, limites, timeout, backup/restore y diagnostico SQLite), SQLite v4 y empaquetado.",
-                "targetAbi": "12.0.0.0",
-                "sourceUrl": "https://github.com/Amaru221/Jellyfin.Plugin.Jellybris/releases/download/v0.2.2.0/Jellyfin.Plugin.Jellybris-0.2.2.0.zip",
-                "checksum": "2223d2ce43e682b06e11e83d5a208ad2",
-                "timestamp": "2026-12-16T18:07:54Z"
-            },
-            {
-                "version": "0.2.1.0",
-                "changelog": "Release 0.2.1.0 del plugin Jellybris: anotaciones, progreso de lectura en 3 niveles y por lotes con conflicto 409, blobs JSON opacos (incluido blob global reservado para ajustes del lector), sesiones de lectura con cierre automatico por inactividad, estadisticas por usuario, SQLite v4 y empaquetado.",
-                "targetAbi": "12.0.0.0",
-                "sourceUrl": "https://github.com/Amaru221/Jellyfin.Plugin.Jellybris/releases/download/v0.2.1.0/Jellyfin.Plugin.Jellybris-0.2.1.0.zip",
-                "checksum": "4f142c11ccb81b31faf72622f4c585ed",
-                "timestamp": "2026-12-16T17:38:41Z"
-            },
-            {
-                "version": "0.2.0.0",
-                "changelog": "Release 0.2.0.0 del plugin Jellybris: anotaciones, progreso de lectura en 3 niveles y por lotes con conflicto 409, blobs JSON opacos, sesiones de lectura con cierre automatico por inactividad, estadisticas por usuario, SQLite v4 y empaquetado.",
-                "targetAbi": "12.0.0.0",
-                "sourceUrl": "https://github.com/Amaru221/Jellyfin.Plugin.Jellybris/releases/download/v0.2.0.0/Jellyfin.Plugin.Jellybris-0.2.0.0.zip",
-                "checksum": "e0b1d9d61d7ad50b72d0a644da16faf5",
-                "timestamp": "2026-12-16T14:56:48Z"
-            },
-            {
-                "version": "0.1.0.2",
-                "changelog": "Release 0.1.0.2 del plugin Jellybris: API REST de anotaciones, almacenamiento SQLite, validacion y empaquetado.",
-                "targetAbi": "12.0.0.0",
-                "sourceUrl": "https://github.com/Amaru221/Jellyfin.Plugin.Jellybris/releases/download/v0.1.0.2/Jellyfin.Plugin.Jellybris-0.1.0.2.zip",
-                "checksum": "07e8f169fc4201acaa83f20a7a59d79b",
-                "timestamp": "2026-12-16T12:46:49Z"
-            },
-            {
-                "version": "0.1.0.1",
-                "changelog": "Release 0.1.0.1 del plugin Jellybris: API REST de anotaciones, almacenamiento SQLite, validacion y empaquetado.",
-                "targetAbi": "12.0.0.0",
-                "sourceUrl": "https://github.com/Amaru221/Jellyfin.Plugin.Jellybris/releases/download/v0.1.0.1/Jellyfin.Plugin.Jellybris-0.1.0.1.zip",
-                "checksum": "2cd8077d91bde2bb45c8e74afb43aee9",
-                "timestamp": "2026-12-16T12:09:27Z"
-            },
-            {
-                "version": "0.1.0.0",
-                "changelog": "Release 0.1.0.0 del plugin Jellybris: API REST de anotaciones, almacenamiento SQLite, validaciÃƒÂ³n y empaquetado.",
-                "targetAbi": "12.0.0.0",
-                "sourceUrl": "https://github.com/Amaru221/Jellyfin.Plugin.Jellybris/releases/download/v0.1.0.0/Jellyfin.Plugin.Jellybris-0.1.0.0.zip",
-                "checksum": "c8a84032ba39d901bc9eaa872d778406",
-                "timestamp": "2026-12-16T11:14:02Z"
-            }
-        ]
-    }
+{
+    "guid":  "e3c8cfac-dbf7-450c-a4e4-224c8911a638",
+    "name":  "Jellybris",
+    "description":  "Sincroniza entre dispositivos las anotaciones, el progreso de lectura, los datos del cliente y las sesiones de lectura de Jellybris mediante Jellyfin.",
+    "overview":  "Sincroniza entre dispositivos las anotaciones, el progreso de lectura en 3 niveles con listado completo para Continuar Leyendo, los favoritos por usuario, los blobs de cliente (ajustes del lector, logros y valoraciones), las sesiones de lectura y las estadisticas de Jellybris mediante Jellyfin. Incluye panel de administracion redisenado y conserva la configuracion al actualizar.",
+    "owner":  "Amaru221",
+    "category":  "General",
+    "versions":  [
+                     {
+                         "version":  "0.2.6.1",
+                         "changelog":  "Release 0.2.6.1 del plugin Jellybris: panel de administracion redisenado en el dashboard (interfaz adaptable clara/oscura, tarjetas de estado, interruptores de modulos con descripciones, validacion en vivo, timeout con presets, diagnostico SQLite con desglose de almacenamiento, backup/restore con confirmacion y selector de archivos, avisos y estado de cambios sin guardar), correccion de compatibilidad con el cargador de paginas de Jellyfin 12.4 (estilos, iconos y script dentro del contenedor data-role=page), conservacion de modulos y configuracion al actualizar mediante snapshot independiente de la version, informacion de logros y valoraciones, y todas las funciones de sincronizacion de anotaciones, progreso, favoritos, blobs, sesiones y estadisticas.",
+                         "targetAbi":  "12.0.0.0",
+                         "sourceUrl":  "https://github.com/Amaru221/Jellyfin.Plugin.Jellybris/releases/download/v0.2.6.1/Jellyfin.Plugin.Jellybris-0.2.6.1.zip",
+                         "checksum":  "fcd405399d46622918af3868be44a673",
+                         "timestamp":  "2026-12-21T10:18:23Z"
+                     },
+                     {
+                         "version":  "0.2.6.0",
+                         "changelog":  "Release 0.2.6.0 del plugin Jellybris: panel de administracion redisenado en el dashboard (interfaz adaptable clara/oscura, tarjetas de estado, interruptores de modulos con descripciones, validacion en vivo, timeout con presets, diagnostico SQLite con desglose de almacenamiento, backup/restore con confirmacion y selector de archivos, avisos y estado de cambios sin guardar), conservacion de modulos y configuracion al actualizar el plugin mediante snapshot independiente de la version, informacion de logros y valoraciones, y todas las funciones de sincronizacion de anotaciones, progreso, favoritos, blobs, sesiones y estadisticas.",
+                         "targetAbi":  "12.0.0.0",
+                         "sourceUrl":  "https://github.com/Amaru221/Jellyfin.Plugin.Jellybris/releases/download/v0.2.6.0/Jellyfin.Plugin.Jellybris-0.2.6.0.zip",
+                         "checksum":  "76e71cc073661efa4c948088a5508db7",
+                         "timestamp":  "2026-12-21T10:06:34Z"
+                     },
+                     {
+                         "version":  "0.2.5.0",
+                         "changelog":  "Release 0.2.5.0 del plugin Jellybris: anotaciones, progreso de lectura en 3 niveles y por lotes con conflicto 409, blobs globales reservados para logros y valoraciones de usuario, listado GET /Jellybris/Progress para sincronizar Continuar Leyendo entre dispositivos, favoritos por usuario con tombstones y conflicto 409 (GET/PUT /Jellybris/Favorites y batch), blobs JSON opacos (incluidos blobs globales reservados para ajustes del lector, logros y valoraciones), sesiones de lectura con cierre automatico por inactividad, estadisticas por usuario, panel de administracion en el dashboard (estado/version/ABI, modulos, limites, timeout, backup/restore y diagnostico SQLite), serializacion de kind en minusculas compatible con todos los serializadores de Jellyfin, SQLite v5 y empaquetado.",
+                         "targetAbi":  "12.0.0.0",
+                         "sourceUrl":  "https://github.com/Amaru221/Jellyfin.Plugin.Jellybris/releases/download/v0.2.5.0/Jellyfin.Plugin.Jellybris-0.2.5.0.zip",
+                         "checksum":  "7757466064da85f89137c12ca8a73496",
+                         "timestamp":  "2026-12-20T16:05:11Z"
+                     },
+                     {
+                         "version":  "0.2.4.0",
+                         "changelog":  "Release 0.2.4.0 del plugin Jellybris: anotaciones, progreso de lectura en 3 niveles y por lotes con conflicto 409, listado GET /Jellybris/Progress para sincronizar Continuar Leyendo entre dispositivos, favoritos por usuario con tombstones y conflicto 409 (GET/PUT /Jellybris/Favorites y batch), blobs JSON opacos (incluido blob global reservado para ajustes del lector), sesiones de lectura con cierre automatico por inactividad, estadisticas por usuario, panel de administracion en el dashboard (estado/version/ABI, modulos, limites, timeout, backup/restore y diagnostico SQLite), serializacion de kind en minusculas compatible con todos los serializadores de Jellyfin, SQLite v5 y empaquetado.",
+                         "targetAbi":  "12.0.0.0",
+                         "sourceUrl":  "https://github.com/Amaru221/Jellyfin.Plugin.Jellybris/releases/download/v0.2.4.0/Jellyfin.Plugin.Jellybris-0.2.4.0.zip",
+                         "checksum":  "fb684d3d03335bf5d77aaffbc43616d5",
+                         "timestamp":  "2026-12-17T12:05:23Z"
+                     },
+                     {
+                         "version":  "0.2.3.0",
+                         "changelog":  "Release 0.2.3.0 del plugin Jellybris: anotaciones, progreso de lectura en 3 niveles y por lotes con conflicto 409, blobs JSON opacos (incluido blob global reservado para ajustes del lector), sesiones de lectura con cierre automatico por inactividad, estadisticas por usuario, panel de administracion en el dashboard (estado/version/ABI, modulos, limites, timeout, backup/restore y diagnostico SQLite), serializacion de kind en minusculas compatible con todos los serializadores de Jellyfin, SQLite v4 y empaquetado.",
+                         "targetAbi":  "12.0.0.0",
+                         "sourceUrl":  "https://github.com/Amaru221/Jellyfin.Plugin.Jellybris/releases/download/v0.2.3.0/Jellyfin.Plugin.Jellybris-0.2.3.0.zip",
+                         "checksum":  "7c657c3b338193132c6acbc99730fcbc",
+                         "timestamp":  "2026-12-16T19:03:30Z"
+                     },
+                     {
+                         "version":  "0.2.2.0",
+                         "changelog":  "Release 0.2.2.0 del plugin Jellybris: anotaciones, progreso de lectura en 3 niveles y por lotes con conflicto 409, blobs JSON opacos (incluido blob global reservado para ajustes del lector), sesiones de lectura con cierre automatico por inactividad, estadisticas por usuario, panel de administracion en el dashboard (estado/version/ABI, modulos, limites, timeout, backup/restore y diagnostico SQLite), SQLite v4 y empaquetado.",
+                         "targetAbi":  "12.0.0.0",
+                         "sourceUrl":  "https://github.com/Amaru221/Jellyfin.Plugin.Jellybris/releases/download/v0.2.2.0/Jellyfin.Plugin.Jellybris-0.2.2.0.zip",
+                         "checksum":  "2223d2ce43e682b06e11e83d5a208ad2",
+                         "timestamp":  "2026-12-16T18:07:54Z"
+                     },
+                     {
+                         "version":  "0.2.1.0",
+                         "changelog":  "Release 0.2.1.0 del plugin Jellybris: anotaciones, progreso de lectura en 3 niveles y por lotes con conflicto 409, blobs JSON opacos (incluido blob global reservado para ajustes del lector), sesiones de lectura con cierre automatico por inactividad, estadisticas por usuario, SQLite v4 y empaquetado.",
+                         "targetAbi":  "12.0.0.0",
+                         "sourceUrl":  "https://github.com/Amaru221/Jellyfin.Plugin.Jellybris/releases/download/v0.2.1.0/Jellyfin.Plugin.Jellybris-0.2.1.0.zip",
+                         "checksum":  "4f142c11ccb81b31faf72622f4c585ed",
+                         "timestamp":  "2026-12-16T17:38:41Z"
+                     },
+                     {
+                         "version":  "0.2.0.0",
+                         "changelog":  "Release 0.2.0.0 del plugin Jellybris: anotaciones, progreso de lectura en 3 niveles y por lotes con conflicto 409, blobs JSON opacos, sesiones de lectura con cierre automatico por inactividad, estadisticas por usuario, SQLite v4 y empaquetado.",
+                         "targetAbi":  "12.0.0.0",
+                         "sourceUrl":  "https://github.com/Amaru221/Jellyfin.Plugin.Jellybris/releases/download/v0.2.0.0/Jellyfin.Plugin.Jellybris-0.2.0.0.zip",
+                         "checksum":  "e0b1d9d61d7ad50b72d0a644da16faf5",
+                         "timestamp":  "2026-12-16T14:56:48Z"
+                     },
+                     {
+                         "version":  "0.1.0.2",
+                         "changelog":  "Release 0.1.0.2 del plugin Jellybris: API REST de anotaciones, almacenamiento SQLite, validacion y empaquetado.",
+                         "targetAbi":  "12.0.0.0",
+                         "sourceUrl":  "https://github.com/Amaru221/Jellyfin.Plugin.Jellybris/releases/download/v0.1.0.2/Jellyfin.Plugin.Jellybris-0.1.0.2.zip",
+                         "checksum":  "07e8f169fc4201acaa83f20a7a59d79b",
+                         "timestamp":  "2026-12-16T12:46:49Z"
+                     },
+                     {
+                         "version":  "0.1.0.1",
+                         "changelog":  "Release 0.1.0.1 del plugin Jellybris: API REST de anotaciones, almacenamiento SQLite, validacion y empaquetado.",
+                         "targetAbi":  "12.0.0.0",
+                         "sourceUrl":  "https://github.com/Amaru221/Jellyfin.Plugin.Jellybris/releases/download/v0.1.0.1/Jellyfin.Plugin.Jellybris-0.1.0.1.zip",
+                         "checksum":  "2cd8077d91bde2bb45c8e74afb43aee9",
+                         "timestamp":  "2026-12-16T12:09:27Z"
+                     },
+                     {
+                         "version":  "0.1.0.0",
+                         "changelog":  "Release 0.1.0.0 del plugin Jellybris: API REST de anotaciones, almacenamiento SQLite, validaciÃƒÂ³n y empaquetado.",
+                         "targetAbi":  "12.0.0.0",
+                         "sourceUrl":  "https://github.com/Amaru221/Jellyfin.Plugin.Jellybris/releases/download/v0.1.0.0/Jellyfin.Plugin.Jellybris-0.1.0.0.zip",
+                         "checksum":  "c8a84032ba39d901bc9eaa872d778406",
+                         "timestamp":  "2026-12-16T11:14:02Z"
+                     }
+                 ]
+}
 ]

@@ -25,7 +25,7 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
     /// <summary>
     /// Plugin semantic version (four-part Jellyfin format).
     /// </summary>
-    public static readonly Version PluginVersion = new(0, 2, 6, 0);
+    public static readonly Version PluginVersion = new(0, 2, 6, 1);
 
     private readonly PluginConfigurationSnapshot _configurationSnapshot;
 

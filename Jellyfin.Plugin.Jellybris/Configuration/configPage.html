@@ -4,7 +4,10 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Jellybris</title>
-    <style>
+</head>
+<body>
+<div id="jellybrisConfigPage" class="page type-interior pluginConfigurationPage jb-page" data-role="page">
+<style>
         #jellybrisConfigPage {
             --jb-primary: var(--jf-palette-primary, var(--theme-primary-color, #6d5dfc));
             --jb-primary-strong: var(--jf-palette-primary, var(--theme-primary-color, #5544e8));
@@ -1587,8 +1590,7 @@
             }
         }
     </style>
-</head>
-<body>
+
 <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
     <symbol id="jb-i-book" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
         <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
@@ -1687,7 +1689,6 @@
     </symbol>
 </svg>
 
-<div id="jellybrisConfigPage" class="page type-interior pluginConfigurationPage jb-page" data-role="page">
 <div id="jbMessage" class="jb-notice" role="status" aria-live="polite" hidden></div>
 
 <div id="jbModal" class="jb-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="jbModalTitle" hidden>
@@ -2119,7 +2120,6 @@
             </div>
         </div>
     </div>
-</div>
 
 <script>
 (function () {
@@ -2904,5 +2904,6 @@
     }
 })();
 </script>
+</div>
 </body>
 </html>

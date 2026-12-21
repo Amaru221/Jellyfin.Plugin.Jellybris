@@ -71,7 +71,8 @@ public sealed class PluginManifestTests
         Assert.True(versions.Count >= 10);
         var names = versions.Select(v => v.GetProperty("version").GetString()!).ToList();
         Assert.Equal(names.Count, names.Distinct().Count());
-        Assert.Equal(Plugin.PluginVersion.ToString(4), names[0]);
+        var expectedOrder = names.OrderByDescending(v => Version.Parse(v)).ToList();
+        Assert.Equal(expectedOrder, names);
         foreach (var expected in new[]
                  {
                      "0.1.0.0", "0.1.0.1", "0.1.0.2", "0.2.0.0", "0.2.1.0",

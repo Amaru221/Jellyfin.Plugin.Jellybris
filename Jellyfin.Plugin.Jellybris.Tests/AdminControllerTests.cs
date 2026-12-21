@@ -69,6 +69,18 @@ public sealed class AdminControllerTests
         Assert.Contains("Logros y valoraciones", html);
         Assert.Contains("Configuraci\u00f3n persistente", html);
 
+        // Jellyfin 12.4 extracts only the div[data-role="page"] subtree before
+        // injecting the plugin view, so styles, icon sprite and script must live
+        // inside that root element.
+        var rootIndex = html.IndexOf("id=\"jellybrisConfigPage\"", StringComparison.Ordinal);
+        var scriptIndex = html.IndexOf("<script>", StringComparison.Ordinal);
+        var lastDivClose = html.LastIndexOf("</div>", StringComparison.Ordinal);
+        Assert.True(rootIndex >= 0);
+        Assert.True(html.IndexOf("<style>", StringComparison.Ordinal) > rootIndex);
+        Assert.True(html.IndexOf("<svg xmlns=\"http://www.w3.org/2000/svg\"", StringComparison.Ordinal) > rootIndex);
+        Assert.True(scriptIndex > rootIndex);
+        Assert.True(lastDivClose > scriptIndex);
+
         var temp = Path.Combine(Path.GetTempPath(), "jellybris-plugin-page-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(temp);
         try

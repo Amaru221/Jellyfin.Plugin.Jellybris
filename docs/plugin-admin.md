@@ -9,7 +9,7 @@
   `IAdminStore`.
 - **Persistencia entre actualizaciones:** `PluginConfigurationSnapshot` +
   `Plugin.SaveConfiguration` / `PluginConfigurationStore`.
-- **Versión:** `0.2.6.0`.
+- **Versión:** `0.2.6.1`.
 
 ## Página de configuración (solo administradores)
 
