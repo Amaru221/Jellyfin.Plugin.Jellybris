@@ -1,4 +1,5 @@
 using Jellyfin.Plugin.Jellybris.Configuration;
+using Jellyfin.Plugin.Jellybris.Services;
 using MediaBrowser.Common.Configuration;
 using MediaBrowser.Common.Plugins;
 using MediaBrowser.Model.Plugins;
@@ -24,7 +25,9 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
     /// <summary>
     /// Plugin semantic version (four-part Jellyfin format).
     /// </summary>
-    public static readonly Version PluginVersion = new(0, 2, 5, 0);
+    public static readonly Version PluginVersion = new(0, 2, 6, 0);
+
+    private readonly PluginConfigurationSnapshot _configurationSnapshot;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="Plugin"/> class.
@@ -35,12 +38,20 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
         : base(applicationPaths, xmlSerializer)
     {
         Instance = this;
+        _configurationSnapshot = new PluginConfigurationSnapshot(
+            Path.Combine(applicationPaths.DataPath, "Jellybris"));
+        RestoreOrCreateConfigurationSnapshot();
     }
 
     /// <summary>
     /// Gets the current plugin instance.
     /// </summary>
     public static Plugin? Instance { get; private set; }
+
+    /// <summary>
+    /// Clears the singleton between isolated unit tests.
+    /// </summary>
+    internal static void ResetInstanceForTests() => Instance = null;
 
     /// <inheritdoc />
     public override string Name => PluginName;
@@ -51,6 +62,26 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
     /// <inheritdoc />
     public override string Description =>
         "Sincroniza entre dispositivos las anotaciones, el progreso de lectura, los datos del cliente y las sesiones de lectura de Jellybris mediante Jellyfin.";
+
+    /// <summary>
+    /// Persists administrator settings in Jellyfin's plugin XML and in a
+    /// version-independent snapshot so they survive plugin updates.
+    /// </summary>
+    /// <param name="configuration">Validated configuration to persist.</param>
+    public override void SaveConfiguration(PluginConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+        base.SaveConfiguration(configuration);
+        try
+        {
+            _configurationSnapshot.Save(configuration);
+        }
+        catch
+        {
+            // The live XML configuration is already saved; snapshot mirroring
+            // is best-effort and must never break the admin UI.
+        }
+    }
 
     /// <summary>
     /// Embedded dashboard configuration/diagnostics page name.
@@ -70,5 +101,27 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
                 EmbeddedResourcePath = ConfigurationPageResource
             }
         };
+    }
+
+    private void RestoreOrCreateConfigurationSnapshot()
+    {
+        try
+        {
+            var current = Configuration ?? new PluginConfiguration();
+            var snapshot = _configurationSnapshot.TryLoad();
+            if (PluginConfigurationSnapshot.ShouldRestoreSnapshot(current, snapshot))
+            {
+                UpdateConfiguration(snapshot!);
+                _configurationSnapshot.Save(snapshot!);
+                return;
+            }
+
+            _configurationSnapshot.Save(current);
+        }
+        catch
+        {
+            // Never prevent the plugin from loading because the mirror could
+            // not be read or written.
+        }
     }
 }

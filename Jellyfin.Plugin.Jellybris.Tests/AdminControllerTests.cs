@@ -65,6 +65,9 @@ public sealed class AdminControllerTests
         var html = reader.ReadToEnd();
         Assert.Contains("Jellybris/Admin", html);
         Assert.Contains("jellybrisConfigPage", html);
+        Assert.Contains("jb-i-trophy", html);
+        Assert.Contains("Logros y valoraciones", html);
+        Assert.Contains("Configuraci\u00f3n persistente", html);
 
         var temp = Path.Combine(Path.GetTempPath(), "jellybris-plugin-page-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(temp);

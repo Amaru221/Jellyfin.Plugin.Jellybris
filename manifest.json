@@ -3,17 +3,17 @@
     "guid":  "e3c8cfac-dbf7-450c-a4e4-224c8911a638",
     "name":  "Jellybris",
     "description":  "Sincroniza entre dispositivos las anotaciones, el progreso de lectura, los datos del cliente y las sesiones de lectura de Jellybris mediante Jellyfin.",
-    "overview":  "Sincroniza entre dispositivos las anotaciones, el progreso de lectura en 3 niveles con listado completo para Continuar Leyendo, los favoritos por usuario, los blobs de cliente, las sesiones de lectura y las estadisticas de Jellybris mediante Jellyfin.",
+    "overview":  "Sincroniza entre dispositivos las anotaciones, el progreso de lectura en 3 niveles con listado completo para Continuar Leyendo, los favoritos por usuario, los blobs de cliente (ajustes del lector, logros y valoraciones), las sesiones de lectura y las estadisticas de Jellybris mediante Jellyfin. Incluye panel de administracion redisenado y conserva la configuracion al actualizar.",
     "owner":  "Amaru221",
     "category":  "General",
     "versions":  [
                      {
-                         "version":  "0.2.5.0",
-                         "changelog":  "Release 0.2.5.0 del plugin Jellybris: anotaciones, progreso de lectura en 3 niveles y por lotes con conflicto 409, blobs globales reservados para logros y valoraciones de usuario, listado GET /Jellybris/Progress para sincronizar Continuar Leyendo entre dispositivos, favoritos por usuario con tombstones y conflicto 409 (GET/PUT /Jellybris/Favorites y batch), blobs JSON opacos (incluidos blobs globales reservados para ajustes del lector, logros y valoraciones), sesiones de lectura con cierre automatico por inactividad, estadisticas por usuario, panel de administracion en el dashboard (estado/version/ABI, modulos, limites, timeout, backup/restore y diagnostico SQLite), serializacion de kind en minusculas compatible con todos los serializadores de Jellyfin, SQLite v5 y empaquetado.",
+                         "version":  "0.2.6.0",
+                         "changelog":  "Release 0.2.6.0 del plugin Jellybris: panel de administracion redisenado en el dashboard (interfaz adaptable clara/oscura, tarjetas de estado, interruptores de modulos con descripciones, validacion en vivo, timeout con presets, diagnostico SQLite con desglose de almacenamiento, backup/restore con confirmacion y selector de archivos, avisos y estado de cambios sin guardar), conservacion de modulos y configuracion al actualizar el plugin mediante snapshot independiente de la version, informacion de logros y valoraciones, y todas las funciones de sincronizacion de anotaciones, progreso, favoritos, blobs, sesiones y estadisticas.",
                          "targetAbi":  "12.0.0.0",
-                         "sourceUrl":  "https://github.com/Amaru221/Jellyfin.Plugin.Jellybris/releases/download/v0.2.5.0/Jellyfin.Plugin.Jellybris-0.2.5.0.zip",
-                         "checksum":  "7757466064da85f89137c12ca8a73496",
-                         "timestamp":  "2026-12-20T16:05:11Z"
+                         "sourceUrl":  "https://github.com/Amaru221/Jellyfin.Plugin.Jellybris/releases/download/v0.2.6.0/Jellyfin.Plugin.Jellybris-0.2.6.0.zip",
+                         "checksum":  "76e71cc073661efa4c948088a5508db7",
+                         "timestamp":  "2026-12-21T10:06:34Z"
                      }
                  ]
 }

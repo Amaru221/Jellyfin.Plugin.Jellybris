@@ -31,6 +31,7 @@ estadísticas de lectura.
 | E7-T5 (plugin) | Completada | Blob global reservado (`6a8a7f1e-4b1c-4c3c-9a3a-6a8a7f1e4b1c`) accesible sin ítem de biblioteca para sincronizar ajustes globales del lector. |
 | Favoritos y Continuar Leyendo | Completada | `GET/PUT /Jellybris/Favorites` (listado, consulta y batch con tombstones y conflicto 409 por `updatedAt`) y `GET /Jellybris/Progress` con todos los registros del usuario para sincronizar la estantería Continuar Leyendo; SQLite v5. |
 | E7-T6 (plugin) | Completada | Panel de administración en el dashboard (`IHasWebPages` + `configPage.html`) y API `/Jellybris/Admin` solo administradores: estado/versión/ABI, activación de módulos, límites, timeout de sesiones, backup/restore SQLite validado y diagnóstico de tamaño/esquema/integridad/recuentos (`docs/plugin-admin.md`). |
+| Panel de administración v2 (0.2.6.0) | Completada | Rediseño del panel en el dashboard con tema claro/oscuro, tarjetas de estado, interruptores descriptivos, información de logros y valoraciones, validación en vivo, presets de timeout, barra de cambios sin guardar, diagnóstico SQLite con desglose de almacenamiento, backup/restore con confirmación modal y arrastrar/soltar, y conservación de módulos/configuración al actualizar mediante snapshot version-independiente (`docs/plugin-admin.md`). |
 
 ## Estructura
 
@@ -65,7 +66,7 @@ https://raw.githubusercontent.com/Amaru221/Jellyfin.Plugin.Jellybris/main/manife
 
 3. Guardar y refrescar el catálogo de plugins.
 4. Buscar **`Jellybris`** en el buscador/catálogo de complementos. Debe
-   aparecer como **Jellybris** versión **`0.2.5.0`**, categoría **General**
+   aparecer como **Jellybris** versión **`0.2.6.0`**, categoría **General**
    (requiere **Jellyfin 12.x**).
 5. Instalar el plugin y reiniciar Jellyfin cuando lo solicite.
 

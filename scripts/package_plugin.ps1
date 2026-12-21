@@ -82,13 +82,13 @@ $manifestItem = [ordered]@{
     guid        = $guid
     name        = $name
     description = $description
-    overview    = 'Sincroniza entre dispositivos las anotaciones, el progreso de lectura en 3 niveles con listado completo para Continuar Leyendo, los favoritos por usuario, los blobs de cliente, las sesiones de lectura y las estadisticas de Jellybris mediante Jellyfin.'
+    overview    = 'Sincroniza entre dispositivos las anotaciones, el progreso de lectura en 3 niveles con listado completo para Continuar Leyendo, los favoritos por usuario, los blobs de cliente (ajustes del lector, logros y valoraciones), las sesiones de lectura y las estadisticas de Jellybris mediante Jellyfin. Incluye panel de administracion redisenado y conserva la configuracion al actualizar.'
     owner       = $owner
     category    = $category
     versions    = @(
         [ordered]@{
             version    = $version
-            changelog  = "Release $version del plugin Jellybris: anotaciones, progreso de lectura en 3 niveles y por lotes con conflicto 409, blobs globales reservados para logros y valoraciones de usuario, listado GET /Jellybris/Progress para sincronizar Continuar Leyendo entre dispositivos, favoritos por usuario con tombstones y conflicto 409 (GET/PUT /Jellybris/Favorites y batch), blobs JSON opacos (incluidos blobs globales reservados para ajustes del lector, logros y valoraciones), sesiones de lectura con cierre automatico por inactividad, estadisticas por usuario, panel de administracion en el dashboard (estado/version/ABI, modulos, limites, timeout, backup/restore y diagnostico SQLite), serializacion de kind en minusculas compatible con todos los serializadores de Jellyfin, SQLite v5 y empaquetado."
+            changelog  = "Release $version del plugin Jellybris: panel de administracion redisenado en el dashboard (interfaz adaptable clara/oscura, tarjetas de estado, interruptores de modulos con descripciones, validacion en vivo, timeout con presets, diagnostico SQLite con desglose de almacenamiento, backup/restore con confirmacion y selector de archivos, avisos y estado de cambios sin guardar), conservacion de modulos y configuracion al actualizar el plugin mediante snapshot independiente de la version, informacion de logros y valoraciones, y todas las funciones de sincronizacion de anotaciones, progreso, favoritos, blobs, sesiones y estadisticas."
             targetAbi  = $targetAbi
             sourceUrl  = "https://github.com/Amaru221/Jellyfin.Plugin.Jellybris/releases/download/v$version/$zipFileName"
             checksum   = $md5
