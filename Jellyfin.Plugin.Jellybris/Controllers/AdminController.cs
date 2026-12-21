@@ -3,6 +3,7 @@ using Jellyfin.Plugin.Jellybris.Configuration;
 using Jellyfin.Plugin.Jellybris.Models;
 using Jellyfin.Plugin.Jellybris.Services;
 using Jellyfin.Plugin.Jellybris.Validation;
+using MediaBrowser.Controller.Library;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -24,6 +25,8 @@ public sealed class AdminController : ControllerBase
     private readonly IAdminStore _store;
     private readonly PluginConfigurationStore _configuration;
     private readonly PluginInfoService _pluginInfo;
+    private readonly IUserManager? _userManager;
+    private readonly ReadingStatisticsService? _statisticsService;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="AdminController"/> class.
@@ -31,14 +34,23 @@ public sealed class AdminController : ControllerBase
     /// <param name="store">Administrative database store.</param>
     /// <param name="configuration">Plugin configuration store.</param>
     /// <param name="pluginInfo">Plugin metadata service.</param>
+    /// <param name="userManager">Optional Jellyfin user manager for resolving usernames.</param>
+    /// <param name="statisticsService">Optional per-user reading statistics service.</param>
     public AdminController(
         IAdminStore store,
         PluginConfigurationStore configuration,
-        PluginInfoService pluginInfo)
+        PluginInfoService pluginInfo,
+        IUserManager? userManager = null,
+        ReadingStatisticsService? statisticsService = null)
     {
         _store = store;
         _configuration = configuration;
         _pluginInfo = pluginInfo;
+        _userManager = userManager;
+        _statisticsService = statisticsService
+            ?? (store is IReadingSessionStore sessions && store is IReadingProgressStore progress
+                ? new ReadingStatisticsService(sessions, progress)
+                : null);
     }
 
     /// <summary>
@@ -318,6 +330,348 @@ public sealed class AdminController : ControllerBase
         {
             TryDeleteFile(tempPath);
         }
+    }
+
+    /// <summary>
+    /// Lists Jellyfin users combined with Jellybris per-user data counts.
+    /// </summary>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Users known to Jellyfin or present in the plugin database.</returns>
+    [HttpGet("Users")]
+    public async Task<ActionResult<AdminUserListDto>> GetUsers(
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var counts = await _store.GetAllUserDataCountsAsync(cancellationToken).ConfigureAwait(false);
+            var summaries = new Dictionary<Guid, AdminUserSummaryDto>();
+            if (_userManager is not null)
+            {
+                foreach (var user in _userManager.GetUsers())
+                {
+                    counts.TryGetValue(user.Id, out var userCounts);
+                    summaries[user.Id] = new AdminUserSummaryDto
+                    {
+                        UserId = user.Id,
+                        UserName = string.IsNullOrWhiteSpace(user.Username)
+                            ? user.Id.ToString("D")
+                            : user.Username,
+                        Counts = userCounts ?? new AdminUserCountsDto()
+                    };
+                }
+            }
+
+            foreach (var pair in counts)
+            {
+                if (summaries.ContainsKey(pair.Key)) continue;
+                summaries[pair.Key] = new AdminUserSummaryDto
+                {
+                    UserId = pair.Key,
+                    UserName = pair.Key.ToString("D"),
+                    Counts = pair.Value
+                };
+            }
+
+            return Ok(new AdminUserListDto
+            {
+                Items = summaries.Values
+                    .OrderBy(item => item.UserName, StringComparer.OrdinalIgnoreCase)
+                    .ThenBy(item => item.UserId)
+                    .ToList()
+            });
+        }
+        catch (Exception exception)
+        {
+            return ServerError("users_failed", $"No se pudo obtener la lista de usuarios: {exception.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Gets a per-user summary with counts and reading statistics.
+    /// </summary>
+    /// <param name="userId">Jellyfin user identifier.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The user summary and statistics.</returns>
+    [HttpGet("Users/{userId}/Summary")]
+    public async Task<ActionResult<AdminUserDetailDto>> GetUserSummary(
+        [FromRoute] string userId,
+        CancellationToken cancellationToken = default)
+    {
+        if (!Guid.TryParse(userId, out var parsedUserId))
+        {
+            return ValidationError("userId must be a valid GUID.");
+        }
+
+        try
+        {
+            var counts = await _store.GetUserDataCountsAsync(parsedUserId, cancellationToken).ConfigureAwait(false);
+            var statistics = _statisticsService is null
+                ? new ReadingStatisticsDto()
+                : await _statisticsService.GetStatisticsAsync(parsedUserId, cancellationToken).ConfigureAwait(false);
+            return Ok(new AdminUserDetailDto
+            {
+                User = new AdminUserSummaryDto
+                {
+                    UserId = parsedUserId,
+                    UserName = ResolveUserName(parsedUserId),
+                    Counts = counts
+                },
+                Statistics = statistics
+            });
+        }
+        catch (Exception exception)
+        {
+            return ServerError("user_summary_failed", $"No se pudo obtener el resumen del usuario: {exception.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Lists every annotation owned by one user, including tombstones.
+    /// </summary>
+    /// <param name="userId">Jellyfin user identifier.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The user's annotations.</returns>
+    [HttpGet("Users/{userId}/Annotations")]
+    public async Task<ActionResult<IReadOnlyList<AnnotationDto>>> GetUserAnnotations(
+        [FromRoute] string userId,
+        CancellationToken cancellationToken = default)
+    {
+        if (!Guid.TryParse(userId, out var parsedUserId))
+        {
+            return ValidationError("userId must be a valid GUID.");
+        }
+
+        var records = await _store.ListUserAnnotationsAsync(parsedUserId, true, cancellationToken)
+            .ConfigureAwait(false);
+        return Ok(records.Select(AnnotationDto.FromRecord).ToList());
+    }
+
+    /// <summary>
+    /// Lists every reading progress row owned by one user.
+    /// </summary>
+    /// <param name="userId">Jellyfin user identifier.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The user's reading progress rows.</returns>
+    [HttpGet("Users/{userId}/Progress")]
+    public async Task<ActionResult<IReadOnlyList<ReadingProgressDto>>> GetUserProgress(
+        [FromRoute] string userId,
+        CancellationToken cancellationToken = default)
+    {
+        if (!Guid.TryParse(userId, out var parsedUserId))
+        {
+            return ValidationError("userId must be a valid GUID.");
+        }
+
+        var records = await _store.ListUserProgressAsync(parsedUserId, cancellationToken)
+            .ConfigureAwait(false);
+        return Ok(records.Select(ReadingProgressDto.FromRecord).ToList());
+    }
+
+    /// <summary>
+    /// Lists every favorite record owned by one user, including tombstones.
+    /// </summary>
+    /// <param name="userId">Jellyfin user identifier.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The user's favorite rows.</returns>
+    [HttpGet("Users/{userId}/Favorites")]
+    public async Task<ActionResult<IReadOnlyList<FavoriteDto>>> GetUserFavorites(
+        [FromRoute] string userId,
+        CancellationToken cancellationToken = default)
+    {
+        if (!Guid.TryParse(userId, out var parsedUserId))
+        {
+            return ValidationError("userId must be a valid GUID.");
+        }
+
+        var records = await _store.ListUserFavoritesAsync(parsedUserId, cancellationToken)
+            .ConfigureAwait(false);
+        return Ok(records.Select(FavoriteDto.FromRecord).ToList());
+    }
+
+    /// <summary>
+    /// Lists every reading session owned by one user.
+    /// </summary>
+    /// <param name="userId">Jellyfin user identifier.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The user's reading sessions.</returns>
+    [HttpGet("Users/{userId}/Sessions")]
+    public async Task<ActionResult<IReadOnlyList<ReadingSessionDto>>> GetUserSessions(
+        [FromRoute] string userId,
+        CancellationToken cancellationToken = default)
+    {
+        if (!Guid.TryParse(userId, out var parsedUserId))
+        {
+            return ValidationError("userId must be a valid GUID.");
+        }
+
+        var records = await _store.ListUserSessionsAsync(parsedUserId, cancellationToken)
+            .ConfigureAwait(false);
+        return Ok(records.Select(ReadingSessionDto.FromRecord).ToList());
+    }
+
+    /// <summary>
+    /// Lists every client data blob owned by one user.
+    /// </summary>
+    /// <param name="userId">Jellyfin user identifier.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The user's blobs, including achievements/ratings/settings.</returns>
+    [HttpGet("Users/{userId}/Blobs")]
+    public async Task<ActionResult<IReadOnlyList<AdminUserBlobDto>>> GetUserBlobs(
+        [FromRoute] string userId,
+        CancellationToken cancellationToken = default)
+    {
+        if (!Guid.TryParse(userId, out var parsedUserId))
+        {
+            return ValidationError("userId must be a valid GUID.");
+        }
+
+        var records = await _store.ListUserBlobsAsync(parsedUserId, cancellationToken)
+            .ConfigureAwait(false);
+        return Ok(records.Select(record =>
+        {
+            var dto = ClientDataBlobDto.FromRecord(record);
+            return new AdminUserBlobDto
+            {
+                ItemId = dto.ItemId,
+                Kind = ClassifyBlob(dto.ItemId),
+                Data = dto.Data,
+                DeviceId = dto.DeviceId,
+                UpdatedAt = dto.UpdatedAt,
+                ServerUpdatedAt = dto.ServerUpdatedAt,
+                Revision = dto.Revision
+            };
+        }).ToList());
+    }
+
+    /// <summary>
+    /// Gets reading statistics for one user.
+    /// </summary>
+    /// <param name="userId">Jellyfin user identifier.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The user's statistics.</returns>
+    [HttpGet("Users/{userId}/Statistics")]
+    public async Task<ActionResult<ReadingStatisticsDto>> GetUserStatistics(
+        [FromRoute] string userId,
+        CancellationToken cancellationToken = default)
+    {
+        if (!Guid.TryParse(userId, out var parsedUserId))
+        {
+            return ValidationError("userId must be a valid GUID.");
+        }
+
+        if (_statisticsService is null)
+        {
+            return Ok(new ReadingStatisticsDto());
+        }
+
+        return Ok(await _statisticsService.GetStatisticsAsync(parsedUserId, cancellationToken)
+            .ConfigureAwait(false));
+    }
+
+    /// <summary>
+    /// Deletes one module's data for a user, optionally filtered by item id.
+    /// Supported modules: annotations, progress, blobs, sessions, favorites,
+    /// achievements, ratings, settings and all.
+    /// </summary>
+    /// <param name="userId">Jellyfin user identifier.</param>
+    /// <param name="module">Module name to clear.</param>
+    /// <param name="itemId">Optional library item identifier filter.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Number of deleted rows.</returns>
+    [HttpDelete("Users/{userId}/{module}")]
+    public async Task<ActionResult<AdminUserDeleteResultDto>> DeleteUserData(
+        [FromRoute] string userId,
+        [FromRoute] string module,
+        [FromQuery] string? itemId = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (!Guid.TryParse(userId, out var parsedUserId))
+        {
+            return ValidationError("userId must be a valid GUID.");
+        }
+
+        var normalized = (module ?? string.Empty).Trim().ToLowerInvariant();
+        var storeModule = normalized;
+        string? reservedItemId = null;
+        switch (normalized)
+        {
+            case "annotations":
+            case "progress":
+            case "blobs":
+            case "sessions":
+            case "favorites":
+            case "all":
+                break;
+            case "achievements":
+                storeModule = "blobs";
+                reservedItemId = BlobsController.AchievementsGlobalItemId.ToString("D");
+                break;
+            case "ratings":
+                storeModule = "blobs";
+                reservedItemId = BlobsController.RatingsGlobalItemId.ToString("D");
+                break;
+            case "settings":
+                storeModule = "blobs";
+                reservedItemId = BlobsController.GlobalSettingsItemId.ToString("D");
+                break;
+            default:
+                return ValidationError(
+                    "module must be one of: annotations, progress, blobs, sessions, favorites, achievements, ratings, settings, all.");
+        }
+
+        if (normalized == "all" && !string.IsNullOrWhiteSpace(itemId))
+        {
+            return ValidationError("itemId is not supported when deleting all user data.");
+        }
+
+        try
+        {
+            var filter = reservedItemId
+                ?? (string.IsNullOrWhiteSpace(itemId) ? null : itemId!.Trim());
+            var deleted = await _store.DeleteUserDataAsync(parsedUserId, storeModule, filter, cancellationToken)
+                .ConfigureAwait(false);
+            return Ok(new AdminUserDeleteResultDto
+            {
+                UserId = parsedUserId,
+                Module = normalized,
+                DeletedCount = deleted
+            });
+        }
+        catch (ArgumentException exception)
+        {
+            return ValidationError(exception.Message);
+        }
+        catch (Exception exception)
+        {
+            return ServerError("user_delete_failed", $"No se pudieron borrar los datos del usuario: {exception.Message}");
+        }
+    }
+
+    private string ResolveUserName(Guid userId)
+    {
+        if (_userManager is null) return userId.ToString("D");
+        try
+        {
+            var user = _userManager.GetUserById(userId);
+            if (user is not null && !string.IsNullOrWhiteSpace(user.Username))
+            {
+                return user.Username;
+            }
+        }
+        catch
+        {
+            // Fall back to the identifier when the user cannot be resolved.
+        }
+        return userId.ToString("D");
+    }
+
+    private static string ClassifyBlob(string itemId)
+    {
+        if (!Guid.TryParse(itemId, out var guid)) return "item";
+        if (guid == BlobsController.GlobalSettingsItemId) return "settings";
+        if (guid == BlobsController.AchievementsGlobalItemId) return "achievements";
+        if (guid == BlobsController.RatingsGlobalItemId) return "ratings";
+        return "item";
     }
 
     private async Task<AdminStatusDto> BuildStatusAsync(CancellationToken cancellationToken)

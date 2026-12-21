@@ -1255,6 +1255,214 @@ public sealed class SqliteAnnotationStore :
         }
     }
 
+    /// <inheritdoc />
+    public async Task<AdminUserCountsDto> GetUserDataCountsAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default)
+    {
+        await InitializeAsync(cancellationToken).ConfigureAwait(false);
+        await using var connection = await OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        return await ReadUserCountsAsync(connection, userId, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyDictionary<Guid, AdminUserCountsDto>> GetAllUserDataCountsAsync(
+        CancellationToken cancellationToken = default)
+    {
+        await InitializeAsync(cancellationToken).ConfigureAwait(false);
+        await using var connection = await OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        var result = new Dictionary<Guid, AdminUserCountsDto>();
+        await AccumulateUserCountsAsync(
+            connection,
+            result,
+            "SELECT UserId, COUNT(*) FROM Annotations GROUP BY UserId;",
+            (counts, value) => counts.AnnotationsCount = value,
+            cancellationToken).ConfigureAwait(false);
+        await AccumulateUserCountsAsync(
+            connection,
+            result,
+            "SELECT UserId, COUNT(*) FROM ReadingProgress GROUP BY UserId;",
+            (counts, value) => counts.ReadingProgressCount = value,
+            cancellationToken).ConfigureAwait(false);
+        await AccumulateUserCountsAsync(
+            connection,
+            result,
+            "SELECT UserId, COUNT(*) FROM ClientDataBlobs GROUP BY UserId;",
+            (counts, value) => counts.ClientDataBlobsCount = value,
+            cancellationToken).ConfigureAwait(false);
+        await AccumulateUserCountsAsync(
+            connection,
+            result,
+            "SELECT UserId, COUNT(*) FROM ReadingSessions GROUP BY UserId;",
+            (counts, value) => counts.ReadingSessionsCount = value,
+            cancellationToken).ConfigureAwait(false);
+        await AccumulateUserCountsAsync(
+            connection,
+            result,
+            "SELECT UserId, COUNT(*) FROM ReadingSessions WHERE LOWER(Status) = 'active' GROUP BY UserId;",
+            (counts, value) => counts.ActiveReadingSessionsCount = value,
+            cancellationToken).ConfigureAwait(false);
+        await AccumulateUserCountsAsync(
+            connection,
+            result,
+            "SELECT UserId, COUNT(*) FROM Favorites GROUP BY UserId;",
+            (counts, value) => counts.FavoritesCount = value,
+            cancellationToken).ConfigureAwait(false);
+        return result;
+    }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<AnnotationRecord>> ListUserAnnotationsAsync(
+        Guid userId,
+        bool includeDeleted = true,
+        CancellationToken cancellationToken = default) =>
+        ListAsync(userId, itemId: null, includeDeleted, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<ReadingProgressRecord>> ListUserProgressAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default) =>
+        ListProgressAsync(userId, cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<ClientDataBlobRecord>> ListUserBlobsAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default)
+    {
+        await InitializeAsync(cancellationToken).ConfigureAwait(false);
+        await using var connection = await OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = connection.CreateCommand();
+        command.CommandText = $"""
+            SELECT {BlobSelectColumns}
+            FROM ClientDataBlobs
+            WHERE UserId = @UserId
+            ORDER BY UpdatedAt DESC, ItemId ASC;
+            """;
+        command.Parameters.AddWithValue("@UserId", userId.ToString("D"));
+        var results = new List<ClientDataBlobRecord>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            results.Add(ReadBlobRecord(reader));
+        }
+
+        return results;
+    }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<ReadingSessionRecord>> ListUserSessionsAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default) =>
+        ListSessionsAsync(userId, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<FavoriteRecord>> ListUserFavoritesAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default) =>
+        ListFavoritesAsync(userId, cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<int> DeleteUserDataAsync(
+        Guid userId,
+        string module,
+        string? itemId = null,
+        CancellationToken cancellationToken = default)
+    {
+        await InitializeAsync(cancellationToken).ConfigureAwait(false);
+        var normalized = (module ?? string.Empty).Trim().ToLowerInvariant();
+        string[] tables = normalized switch
+        {
+            "annotations" => ["Annotations"],
+            "progress" => ["ReadingProgress"],
+            "blobs" => ["ClientDataBlobs"],
+            "sessions" => ["ReadingSessions"],
+            "favorites" => ["Favorites"],
+            "all" => ["Annotations", "ReadingProgress", "ClientDataBlobs", "ReadingSessions", "Favorites"],
+            _ => throw new ArgumentException($"Unsupported user data module '{module}'.", nameof(module))
+        };
+        var filterItem = normalized != "all" && !string.IsNullOrWhiteSpace(itemId);
+        var normalizedItem = itemId?.Trim();
+
+        await using var connection = await OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        using var transaction = connection.BeginTransaction();
+        var total = 0;
+        foreach (var table in tables)
+        {
+            await using var command = connection.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandText = $"DELETE FROM {table} WHERE UserId = @UserId"
+                + (filterItem ? " AND ItemId = @ItemId" : string.Empty) + ";";
+            command.Parameters.AddWithValue("@UserId", userId.ToString("D"));
+            if (filterItem)
+            {
+                command.Parameters.AddWithValue("@ItemId", normalizedItem!);
+            }
+
+            total += await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return total;
+    }
+
+    private static async Task<AdminUserCountsDto> ReadUserCountsAsync(
+        SqliteConnection connection,
+        Guid userId,
+        CancellationToken cancellationToken)
+    {
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT
+                (SELECT COUNT(*) FROM Annotations WHERE UserId = @UserId),
+                (SELECT COUNT(*) FROM ReadingProgress WHERE UserId = @UserId),
+                (SELECT COUNT(*) FROM ClientDataBlobs WHERE UserId = @UserId),
+                (SELECT COUNT(*) FROM ReadingSessions WHERE UserId = @UserId),
+                (SELECT COUNT(*) FROM ReadingSessions WHERE UserId = @UserId AND LOWER(Status) = 'active'),
+                (SELECT COUNT(*) FROM Favorites WHERE UserId = @UserId);
+            """;
+        command.Parameters.AddWithValue("@UserId", userId.ToString("D"));
+        var counts = new AdminUserCountsDto();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        if (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            counts.AnnotationsCount = reader.GetInt32(0);
+            counts.ReadingProgressCount = reader.GetInt32(1);
+            counts.ClientDataBlobsCount = reader.GetInt32(2);
+            counts.ReadingSessionsCount = reader.GetInt32(3);
+            counts.ActiveReadingSessionsCount = reader.GetInt32(4);
+            counts.FavoritesCount = reader.GetInt32(5);
+        }
+
+        return counts;
+    }
+
+    private static async Task AccumulateUserCountsAsync(
+        SqliteConnection connection,
+        Dictionary<Guid, AdminUserCountsDto> target,
+        string sql,
+        Action<AdminUserCountsDto, int> apply,
+        CancellationToken cancellationToken)
+    {
+        await using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            if (!Guid.TryParse(reader.GetString(0), out var userId))
+            {
+                continue;
+            }
+
+            if (!target.TryGetValue(userId, out var counts))
+            {
+                counts = new AdminUserCountsDto();
+                target[userId] = counts;
+            }
+
+            apply(counts, Convert.ToInt32(reader.GetValue(1), CultureInfo.InvariantCulture));
+        }
+    }
+
     private static async Task<bool> CheckIntegrityInternalAsync(
         SqliteConnection connection,
         CancellationToken cancellationToken)

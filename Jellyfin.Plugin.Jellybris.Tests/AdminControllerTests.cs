@@ -68,7 +68,7 @@ public sealed class AdminControllerTests
         using var reader = new StreamReader(stream!);
         var html = reader.ReadToEnd();
         Assert.Contains("jellybrisConfigPage", html);
-        Assert.Contains("Jellybris/Admin/Ui?v=0.2.6.2", html);
+        Assert.Contains("Jellybris/Admin/Ui?v=0.2.7.0", html);
         Assert.Contains("<iframe", html);
 
         using var uiStream = assembly.GetManifestResourceStream(Plugin.AdminUiResource);

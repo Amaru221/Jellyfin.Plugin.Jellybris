@@ -1,3 +1,6 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
 namespace Jellyfin.Plugin.Jellybris.Models;
 
 /// <summary>
@@ -292,4 +295,106 @@ public sealed class AdminRestoreResultDto
 
     /// <summary>Gets or sets the database diagnostics after restore.</summary>
     public AdminDatabaseDiagnosticsDto Database { get; set; } = new();
+}
+
+/// <summary>
+/// Per-user row counts exposed to administrators.
+/// </summary>
+public sealed class AdminUserCountsDto
+{
+    /// <summary>Gets or sets the number of stored annotations (including tombstones).</summary>
+    public int AnnotationsCount { get; set; }
+
+    /// <summary>Gets or sets the number of stored reading progress rows.</summary>
+    public int ReadingProgressCount { get; set; }
+
+    /// <summary>Gets or sets the number of stored client data blobs.</summary>
+    public int ClientDataBlobsCount { get; set; }
+
+    /// <summary>Gets or sets the number of stored reading sessions.</summary>
+    public int ReadingSessionsCount { get; set; }
+
+    /// <summary>Gets or sets the number of currently active reading sessions.</summary>
+    public int ActiveReadingSessionsCount { get; set; }
+
+    /// <summary>Gets or sets the number of stored favorite records (including tombstones).</summary>
+    public int FavoritesCount { get; set; }
+}
+
+/// <summary>
+/// Jellyfin user combined with Jellybris data counts.
+/// </summary>
+public sealed class AdminUserSummaryDto
+{
+    /// <summary>Gets or sets the Jellyfin user identifier.</summary>
+    public Guid UserId { get; set; }
+
+    /// <summary>Gets or sets the Jellyfin username.</summary>
+    public string UserName { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets the per-user data counts.</summary>
+    public AdminUserCountsDto Counts { get; set; } = new();
+}
+
+/// <summary>
+/// List of users visible to the plugin administrator.
+/// </summary>
+public sealed class AdminUserListDto
+{
+    /// <summary>Gets or sets the users ordered by username.</summary>
+    public IReadOnlyList<AdminUserSummaryDto> Items { get; set; } = Array.Empty<AdminUserSummaryDto>();
+}
+
+/// <summary>
+/// Detailed administrator view for one user.
+/// </summary>
+public sealed class AdminUserDetailDto
+{
+    /// <summary>Gets or sets the user summary.</summary>
+    public AdminUserSummaryDto User { get; set; } = new();
+
+    /// <summary>Gets or sets the computed reading statistics.</summary>
+    public ReadingStatisticsDto Statistics { get; set; } = new();
+}
+
+/// <summary>
+/// Administrator representation of one opaque client data blob.
+/// </summary>
+public sealed class AdminUserBlobDto
+{
+    /// <summary>Gets or sets the blob item identifier (library item or reserved global GUID).</summary>
+    public string ItemId { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets a friendly classification for reserved global blobs.</summary>
+    public string Kind { get; set; } = "item";
+
+    /// <summary>Gets or sets the opaque JSON payload.</summary>
+    public JsonElement Data { get; set; }
+
+    /// <summary>Gets or sets the device identifier associated with the last update.</summary>
+    public string DeviceId { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets the client modification timestamp.</summary>
+    public DateTime UpdatedAt { get; set; }
+
+    /// <summary>Gets or sets the last server write timestamp.</summary>
+    public DateTime ServerUpdatedAt { get; set; }
+
+    /// <summary>Gets or sets the monotonic server revision.</summary>
+    public int Revision { get; set; }
+}
+
+/// <summary>
+/// Result of deleting one module's data for a user.
+/// </summary>
+public sealed class AdminUserDeleteResultDto
+{
+    /// <summary>Gets or sets the affected Jellyfin user identifier.</summary>
+    public Guid UserId { get; set; }
+
+    /// <summary>Gets or sets the normalized module name that was deleted.</summary>
+    public string Module { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets the number of deleted rows.</summary>
+    public int DeletedCount { get; set; }
 }

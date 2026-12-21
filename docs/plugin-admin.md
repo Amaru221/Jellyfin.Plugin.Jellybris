@@ -9,7 +9,7 @@
   `IAdminStore`.
 - **Persistencia entre actualizaciones:** `PluginConfigurationSnapshot` +
   `Plugin.SaveConfiguration` / `PluginConfigurationStore`.
-- **Versión:** `0.2.6.2`.
+- **Versión:** `0.2.7.0`.
 
 ## Página de configuración (solo administradores)
 
@@ -85,6 +85,21 @@ Los módulos desactivados responden `503 Service Unavailable` con
 - Los campos nuevos que se añadan en futuras versiones toman su valor por
   defecto sin perder los valores ya guardados.
 
+### Usuarios y gestión de datos
+
+La sección **Usuarios y datos** del panel lista los usuarios de Jellyfin y los
+usuarios presentes en la base del plugin, con contadores por módulo. Al
+seleccionar uno se muestran:
+
+- Resumen con estadísticas de lectura (tiempo total, sesiones, libros
+  terminados, días activos, rachas).
+- Anotaciones, progreso, logros, valoraciones, sesiones, favoritos y blobs
+  del usuario, aislados estrictamente por `userId`.
+- Acciones de borrado por módulo o de todos los datos del usuario, con
+  confirmación modal. Los logros, valoraciones y ajustes se borran desde sus
+  blobs globales reservados. Los clientes con datos locales pendientes podrían
+  volver a sincronizar algún dato tras un borrado en servidor.
+
 ## Endpoints (`/Jellybris/Admin`, requieren elevación)
 
 | Método | Ruta | Descripción |
@@ -93,6 +108,15 @@ Los módulos desactivados responden `503 Service Unavailable` con
 | `PUT` | `/Jellybris/Admin/Configuration` | Actualización parcial validada de módulos, límites y timeout; devuelve el estado. |
 | `GET` | `/Jellybris/Admin/Backup` | Backup SQLite en base64 con SHA-256 y metadatos. |
 | `POST` | `/Jellybris/Admin/Restore` | Restaura un backup validado (`contentBase64`, `sha256` opcional). |
+| `GET` | `/Jellybris/Admin/Users` | Lista usuarios de Jellyfin y de la base con contadores por módulo. |
+| `GET` | `/Jellybris/Admin/Users/{userId}/Summary` | Resumen del usuario y estadísticas de lectura. |
+| `GET` | `/Jellybris/Admin/Users/{userId}/Annotations` | Anotaciones del usuario (incluye tombstones). |
+| `GET` | `/Jellybris/Admin/Users/{userId}/Progress` | Progreso de lectura del usuario. |
+| `GET` | `/Jellybris/Admin/Users/{userId}/Favorites` | Favoritos del usuario (incluye tombstones). |
+| `GET` | `/Jellybris/Admin/Users/{userId}/Sessions` | Sesiones de lectura del usuario. |
+| `GET` | `/Jellybris/Admin/Users/{userId}/Blobs` | Blobs del usuario, clasificando logros, valoraciones y ajustes. |
+| `GET` | `/Jellybris/Admin/Users/{userId}/Statistics` | Estadísticas de lectura del usuario. |
+| `DELETE` | `/Jellybris/Admin/Users/{userId}/{module}` | Borra un módulo (`annotations`, `progress`, `blobs`, `sessions`, `favorites`, `achievements`, `ratings`, `settings`, `all`), opcionalmente filtrado por `itemId`. |
 
 ## Diagnóstico de compatibilidad
 
@@ -116,3 +140,7 @@ Los módulos desactivados responden `503 Service Unavailable` con
 - `PluginTests`: identidad y singleton; snapshot de configuración ida y vuelta;
   restauración de ajustes cuando el XML vuelve a valores por defecto; guardado
   del snapshot desde `UpdateConfiguration`; round-trip de `PluginConfiguration`.
+- `AdminUsersControllerTests`: combinación de usuarios de Jellyfin y de la base
+  con contadores, listados aislados por usuario, borrado por módulo/item,
+  borrado de logros/valoraciones, borrado total, validación de parámetros y
+  presencia de la sección de usuarios en la UI embebida.

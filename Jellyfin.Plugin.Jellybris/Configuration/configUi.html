@@ -1586,6 +1586,234 @@
             }
         }
 
+        /* Usuarios y gestión de datos por usuario */
+        #jellybrisConfigPage .jb-users-layout {
+            display: grid;
+            grid-template-columns: 260px minmax(0, 1fr);
+            gap: 16px;
+            align-items: start;
+        }
+
+        #jellybrisConfigPage .jb-users-list-wrap {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            min-width: 0;
+        }
+
+        #jellybrisConfigPage .jb-users-list {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            max-height: 460px;
+            overflow: auto;
+            padding-right: 2px;
+        }
+
+        #jellybrisConfigPage .jb-user-row {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 3px;
+            width: 100%;
+            padding: 10px 12px;
+            border-radius: 12px;
+            border: 1px solid var(--jb-border);
+            background: var(--jb-surface-2);
+            color: inherit;
+            font: inherit;
+            text-align: left;
+            cursor: pointer;
+        }
+
+        #jellybrisConfigPage .jb-user-row:hover {
+            border-color: color-mix(in srgb, var(--jb-primary) 45%, var(--jb-border));
+        }
+
+        #jellybrisConfigPage .jb-user-row.is-active {
+            border-color: var(--jb-primary);
+            background: color-mix(in srgb, var(--jb-primary) 12%, var(--jb-surface-2));
+        }
+
+        #jellybrisConfigPage .jb-user-row-name {
+            font-weight: 700;
+            max-width: 100%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        #jellybrisConfigPage .jb-user-row-meta {
+            color: var(--jb-muted);
+            font-size: 12px;
+            line-height: 1.3;
+        }
+
+        #jellybrisConfigPage .jb-users-detail {
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        #jellybrisConfigPage .jb-users-empty {
+            padding: 26px 18px;
+            border: 1px dashed var(--jb-border);
+            border-radius: 14px;
+            text-align: center;
+            color: var(--jb-muted);
+        }
+
+        #jellybrisConfigPage .jb-user-head {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            gap: 10px;
+            align-items: center;
+        }
+
+        #jellybrisConfigPage .jb-user-head h3 {
+            margin: 0;
+            font-size: 19px;
+        }
+
+        #jellybrisConfigPage .jb-user-id {
+            display: block;
+            margin-top: 3px;
+            color: var(--jb-muted);
+            font-size: 12px;
+            word-break: break-all;
+        }
+
+        #jellybrisConfigPage .jb-user-counts {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(105px, 1fr));
+            gap: 8px;
+        }
+
+        #jellybrisConfigPage .jb-user-count {
+            padding: 10px 12px;
+            border: 1px solid var(--jb-border);
+            border-radius: 12px;
+            background: var(--jb-surface-2);
+        }
+
+        #jellybrisConfigPage .jb-user-count strong {
+            display: block;
+            font-size: 20px;
+            line-height: 1.1;
+        }
+
+        #jellybrisConfigPage .jb-user-count span {
+            color: var(--jb-muted);
+            font-size: 12px;
+        }
+
+        #jellybrisConfigPage .jb-user-tabs {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
+        #jellybrisConfigPage .jb-user-tab {
+            border: 1px solid var(--jb-border);
+            border-radius: 999px;
+            background: var(--jb-surface-2);
+            color: var(--jb-text);
+            padding: 7px 12px;
+            font: inherit;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        #jellybrisConfigPage .jb-user-tab.is-active {
+            border-color: var(--jb-primary);
+            background: var(--jb-primary);
+            color: var(--jb-on-primary);
+        }
+
+        #jellybrisConfigPage .jb-user-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+        }
+
+        #jellybrisConfigPage .jb-user-table-wrap {
+            overflow: auto;
+            border: 1px solid var(--jb-border);
+            border-radius: 12px;
+            background: var(--jb-surface);
+        }
+
+        #jellybrisConfigPage .jb-user-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+
+        #jellybrisConfigPage .jb-user-table th,
+        #jellybrisConfigPage .jb-user-table td {
+            padding: 8px 10px;
+            border-bottom: 1px solid var(--jb-border);
+            text-align: left;
+            vertical-align: top;
+            white-space: nowrap;
+        }
+
+        #jellybrisConfigPage .jb-user-table th {
+            color: var(--jb-muted);
+            font-size: 11px;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            background: var(--jb-surface-2);
+        }
+
+        #jellybrisConfigPage .jb-user-table tr:last-child td {
+            border-bottom: 0;
+        }
+
+        #jellybrisConfigPage .jb-user-table td.is-wrap {
+            white-space: normal;
+            min-width: 160px;
+            max-width: 320px;
+            word-break: break-word;
+        }
+
+        #jellybrisConfigPage .jb-user-table code,
+        #jellybrisConfigPage .jb-user-blob-preview {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 12px;
+            color: var(--jb-muted);
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+
+        #jellybrisConfigPage .jb-user-stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+            gap: 8px;
+        }
+
+        #jellybrisConfigPage .jb-user-stats-grid .jb-user-count strong {
+            font-size: 17px;
+        }
+
+        #jellybrisConfigPage .jb-tag.is-achievements { background: rgba(245, 158, 11, 0.14); color: var(--jb-warning); }
+        #jellybrisConfigPage .jb-tag.is-ratings { background: rgba(239, 68, 68, 0.12); color: var(--jb-danger); }
+        #jellybrisConfigPage .jb-tag.is-settings { background: rgba(59, 130, 246, 0.12); color: var(--jb-info); }
+
+        @media (max-width: 760px) {
+            #jellybrisConfigPage .jb-users-layout {
+                grid-template-columns: minmax(0, 1fr);
+            }
+
+            #jellybrisConfigPage .jb-users-list {
+                max-height: 220px;
+            }
+        }
+
         @media (prefers-reduced-motion: reduce) {
             #jellybrisConfigPage *,
             #jellybrisConfigPage *::before,
@@ -2102,6 +2330,34 @@
                     </div>
                 </section>
 
+                <section class="jb-card" id="jbUsersSection">
+                    <div class="jb-card-header">
+                        <div class="jb-card-heading">
+                            <span class="jb-card-icon" aria-hidden="true"><svg><use href="#jb-i-shield"></use></svg></span>
+                            <div>
+                                <h2 class="jb-card-title">Usuarios y datos</h2>
+                                <p class="jb-card-subtitle">Consulta y gestiona por usuario sus anotaciones, progreso, logros, valoraciones, sesiones, favoritos y blobs sincronizados.</p>
+                            </div>
+                        </div>
+                        <button id="jbUsersRefresh" type="button" class="jb-btn jb-btn-secondary">
+                            <svg><use href="#jb-i-refresh"></use></svg>
+                            <span>Actualizar usuarios</span>
+                        </button>
+                    </div>
+                    <div class="jb-card-body">
+                        <div class="jb-users-layout">
+                            <aside class="jb-users-list-wrap">
+                                <label class="jb-sr-only" for="jbUsersSearch">Buscar usuario</label>
+                                <input id="jbUsersSearch" class="jb-input" type="search" placeholder="Buscar usuario..." autocomplete="off" />
+                                <div id="jbUsersList" class="jb-users-list" role="listbox" aria-label="Usuarios"></div>
+                            </aside>
+                            <div id="jbUserDetail" class="jb-users-detail">
+                                <div class="jb-users-empty">Selecciona un usuario para ver y gestionar sus datos.</div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
                 <div id="jbSaveBar" class="jb-savebar" role="region" aria-label="Guardar cambios">
                     <div id="jbSaveStatus" class="jb-savebar-status">
                         <span class="jb-savebar-dot" aria-hidden="true"></span>
@@ -2156,6 +2412,13 @@
     };
 
     var savedStatus = null;
+    var usersState = {
+        items: [],
+        selectedId: null,
+        detail: null,
+        tab: 'summary',
+        data: null
+    };
     var isSaving = false;
     var isRestoring = false;
     var isBackingUp = false;
@@ -2680,7 +2943,10 @@
             if (!confirmed) return;
         }
         var status = await loadStatus();
-        if (status) showNotice('info', 'Estado actualizado.');
+        if (status) {
+            await loadUsers();
+            showNotice('info', 'Estado actualizado.');
+        }
     }
 
     function downloadBackup() {
@@ -2777,6 +3043,7 @@
                 dataType: 'json'
             });
             await loadStatus({ silent: true });
+            await loadUsers();
             input.value = '';
             droppedRestoreFile = null;
             updateRestoreSelection();
@@ -2797,6 +3064,380 @@
             if (el) el.value = DEFAULT_LIMITS[id];
         });
         updateDynamicUi();
+    }
+
+    function escapeHtml(value) {
+        return String(value === undefined || value === null ? '' : value)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function formatDate(value) {
+        if (!value) return '—';
+        var date = new Date(value);
+        if (isNaN(date.getTime())) return String(value);
+        return date.toLocaleString('es-ES', {
+            year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit'
+        });
+    }
+
+    function formatDuration(seconds) {
+        var total = Math.max(0, Number(seconds || 0));
+        if (total < 60) return Math.round(total) + ' s';
+        var minutes = Math.floor(total / 60);
+        if (minutes < 60) return minutes + ' min';
+        var hours = Math.floor(minutes / 60);
+        return hours + ' h ' + (minutes % 60) + ' min';
+    }
+
+    function userApiUrl(userId, suffix) {
+        return apiUrl('Users/' + encodeURIComponent(userId) + (suffix ? '/' + suffix : ''));
+    }
+
+    function renderUsersList() {
+        var list = $('jbUsersList');
+        if (!list) return;
+        var search = (($('jbUsersSearch') && $('jbUsersSearch').value) || '').trim().toLowerCase();
+        var items = usersState.items.filter(function (item) {
+            if (!search) return true;
+            var name = String(pick(item, 'userName', 'UserName') || '').toLowerCase();
+            var id = String(pick(item, 'userId', 'UserId') || '').toLowerCase();
+            return name.indexOf(search) >= 0 || id.indexOf(search) >= 0;
+        });
+        if (!items.length) {
+            list.innerHTML = '<div class="jb-users-empty">' +
+                (usersState.items.length ? 'Sin resultados.' : 'No hay usuarios con datos.') + '</div>';
+            return;
+        }
+        list.innerHTML = items.map(function (item) {
+            var id = String(pick(item, 'userId', 'UserId') || '');
+            var name = String(pick(item, 'userName', 'UserName') || id);
+            var counts = pick(item, 'counts', 'Counts') || {};
+            var annotations = Number(pick(counts, 'annotationsCount', 'AnnotationsCount') || 0);
+            var progress = Number(pick(counts, 'readingProgressCount', 'ReadingProgressCount') || 0);
+            var blobs = Number(pick(counts, 'clientDataBlobsCount', 'ClientDataBlobsCount') || 0);
+            var active = id === usersState.selectedId ? ' is-active' : '';
+            return '<button type="button" class="jb-user-row' + active + '" data-user-id="' + escapeHtml(id) + '" role="option" aria-selected="' +
+                (id === usersState.selectedId ? 'true' : 'false') + '">' +
+                '<span class="jb-user-row-name">' + escapeHtml(name) + '</span>' +
+                '<span class="jb-user-row-meta">' + annotations + ' anot. · ' + progress + ' progreso · ' + blobs + ' blobs</span>' +
+                '</button>';
+        }).join('');
+    }
+
+    async function loadUsers() {
+        var list = $('jbUsersList');
+        if (list) list.innerHTML = '<div class="jb-users-empty">Cargando usuarios...</div>';
+        try {
+            var response = await apiAjax({
+                type: 'GET',
+                url: apiUrl('Users'),
+                dataType: 'json'
+            });
+            usersState.items = (response && (response.Items || response.items)) || [];
+            if (usersState.selectedId && !usersState.items.some(function (item) {
+                return String(pick(item, 'userId', 'UserId')) === usersState.selectedId;
+            })) {
+                usersState.selectedId = null;
+            }
+            renderUsersList();
+            if (!usersState.selectedId && usersState.items.length) {
+                await selectUser(String(pick(usersState.items[0], 'userId', 'UserId') || ''));
+            } else if (usersState.selectedId) {
+                await loadUserSummary(usersState.selectedId);
+            } else {
+                renderUserDetail();
+            }
+            window.setTimeout(syncFrameHeight, 0);
+        } catch (error) {
+            if (list) list.innerHTML = '<div class="jb-users-empty">No se pudieron cargar los usuarios.</div>';
+            showNotice('error', 'No se pudo cargar la lista de usuarios: ' + formatError(error));
+        }
+    }
+
+    async function selectUser(userId) {
+        if (!userId) return;
+        usersState.selectedId = userId;
+        usersState.tab = 'summary';
+        usersState.detail = null;
+        usersState.data = null;
+        renderUsersList();
+        renderUserDetail();
+        await loadUserSummary(userId);
+    }
+
+    async function loadUserSummary(userId) {
+        if (!usersState.detail) renderUserDetail();
+        try {
+            var summary = await apiAjax({
+                type: 'GET',
+                url: userApiUrl(userId, 'Summary'),
+                dataType: 'json'
+            });
+            if (usersState.selectedId !== userId) return;
+            usersState.detail = summary;
+            var user = pick(summary, 'user', 'User') || {};
+            var counts = pick(user, 'counts', 'Counts') || {};
+            usersState.items = usersState.items.map(function (item) {
+                if (String(pick(item, 'userId', 'UserId')) !== userId) return item;
+                return { UserId: userId, UserName: pick(item, 'userName', 'UserName'), Counts: counts };
+            });
+            renderUsersList();
+            renderUserDetail();
+            window.setTimeout(syncFrameHeight, 0);
+        } catch (error) {
+            showNotice('error', 'No se pudo cargar el usuario: ' + formatError(error));
+        }
+    }
+
+    async function loadUserTab(tab) {
+        usersState.tab = tab;
+        usersState.data = null;
+        if (tab === 'summary') {
+            renderUserDetail();
+            if (usersState.selectedId) await loadUserSummary(usersState.selectedId);
+            return;
+        }
+        var userId = usersState.selectedId;
+        if (!userId) return;
+        renderUserDetail();
+        var endpoints = {
+            annotations: 'Annotations',
+            progress: 'Progress',
+            achievements: 'Blobs',
+            ratings: 'Blobs',
+            sessions: 'Sessions',
+            favorites: 'Favorites',
+            blobs: 'Blobs'
+        };
+        var endpoint = endpoints[tab];
+        if (!endpoint) return;
+        try {
+            var data = await apiAjax({
+                type: 'GET',
+                url: userApiUrl(userId, endpoint),
+                dataType: 'json'
+            });
+            if (usersState.selectedId !== userId || usersState.tab !== tab) return;
+            usersState.data = data || [];
+            renderUserDetail();
+            window.setTimeout(syncFrameHeight, 0);
+        } catch (error) {
+            showNotice('error', 'No se pudieron cargar los datos del usuario: ' + formatError(error));
+        }
+    }
+
+    function renderUserTable(headers, rows) {
+        if (!rows.length) return '<div class="jb-users-empty">Sin registros.</div>';
+        var head = '<tr>' + headers.map(function (header) {
+            return '<th>' + escapeHtml(header) + '</th>';
+        }).join('') + '</tr>';
+        var body = rows.map(function (row) {
+            return '<tr>' + row.map(function (cell) {
+                if (cell && typeof cell === 'object') {
+                    return '<td class="' + (cell.wrap ? 'is-wrap' : '') + '">' + cell.html + '</td>';
+                }
+                return '<td>' + escapeHtml(cell) + '</td>';
+            }).join('') + '</tr>';
+        }).join('');
+        return '<div class="jb-user-table-wrap"><table class="jb-user-table"><thead>' + head +
+            '</thead><tbody>' + body + '</tbody></table></div>';
+    }
+
+    function userActionButton(module, label, itemId) {
+        return '<button type="button" class="jb-btn jb-btn-danger-soft" data-user-action="delete" data-module="' +
+            escapeHtml(module) + '" data-label="' + escapeHtml(label) + '"' +
+            (itemId ? ' data-item-id="' + escapeHtml(itemId) + '"' : '') + '>' +
+            '<span>Borrar ' + escapeHtml(label) + '</span></button>';
+    }
+
+    function renderUserDetail() {
+        var container = $('jbUserDetail');
+        if (!container) return;
+        if (!usersState.selectedId) {
+            container.innerHTML = '<div class="jb-users-empty">Selecciona un usuario para ver y gestionar sus datos.</div>';
+            return;
+        }
+        if (!usersState.detail) {
+            container.innerHTML = '<div class="jb-users-empty">Cargando datos del usuario...</div>';
+            return;
+        }
+        var detail = usersState.detail;
+        var user = pick(detail, 'user', 'User') || {};
+        var stats = pick(detail, 'statistics', 'Statistics') || {};
+        var counts = pick(user, 'counts', 'Counts') || {};
+        var userName = String(pick(user, 'userName', 'UserName') || pick(user, 'userId', 'UserId') || '');
+        var userId = String(pick(user, 'userId', 'UserId') || '');
+        var countCards = [
+            ['Anotaciones', pick(counts, 'annotationsCount', 'AnnotationsCount') || 0],
+            ['Progreso', pick(counts, 'readingProgressCount', 'ReadingProgressCount') || 0],
+            ['Blobs', pick(counts, 'clientDataBlobsCount', 'ClientDataBlobsCount') || 0],
+            ['Sesiones', pick(counts, 'readingSessionsCount', 'ReadingSessionsCount') || 0],
+            ['Sesiones activas', pick(counts, 'activeReadingSessionsCount', 'ActiveReadingSessionsCount') || 0],
+            ['Favoritos', pick(counts, 'favoritesCount', 'FavoritesCount') || 0]
+        ].map(function (pair) {
+            return '<div class="jb-user-count"><strong>' + escapeHtml(pair[1]) + '</strong><span>' + escapeHtml(pair[0]) + '</span></div>';
+        }).join('');
+
+        var tabs = [
+            ['summary', 'Resumen'],
+            ['annotations', 'Anotaciones'],
+            ['progress', 'Progreso'],
+            ['achievements', 'Logros'],
+            ['ratings', 'Valoraciones'],
+            ['sessions', 'Sesiones'],
+            ['favorites', 'Favoritos'],
+            ['blobs', 'Blobs']
+        ];
+        var tabsHtml = tabs.map(function (tab) {
+            var active = tab[0] === usersState.tab ? ' is-active' : '';
+            return '<button type="button" class="jb-user-tab' + active + '" data-user-tab="' + tab[0] + '">' +
+                escapeHtml(tab[1]) + '</button>';
+        }).join('');
+
+        var content = '';
+        var actions = '';
+        var tab = usersState.tab;
+        if (tab === 'summary') {
+            var statCards = [
+                ['Tiempo total', formatDuration(pick(stats, 'totalReadingSeconds', 'TotalReadingSeconds'))],
+                ['Sesiones', pick(stats, 'totalSessions', 'TotalSessions') || 0],
+                ['Libros terminados', pick(stats, 'booksFinished', 'BooksFinished') || 0],
+                ['Días activos', pick(stats, 'activeDays', 'ActiveDays') || 0],
+                ['Media diaria', formatDuration(pick(stats, 'dailyAverageSeconds', 'DailyAverageSeconds'))],
+                ['Racha actual', (pick(stats, 'currentStreakDays', 'CurrentStreakDays') || 0) + ' días'],
+                ['Racha máxima', (pick(stats, 'longestStreakDays', 'LongestStreakDays') || 0) + ' días']
+            ].map(function (pair) {
+                return '<div class="jb-user-count"><strong>' + escapeHtml(pair[1]) + '</strong><span>' + escapeHtml(pair[0]) + '</span></div>';
+            }).join('');
+            content = '<div class="jb-user-stats-grid">' + statCards + '</div>' +
+                '<p class="jb-field-hint">Los clientes con datos locales pendientes podrían volver a sincronizar algún dato después de borrarlo en el servidor.</p>';
+            actions = userActionButton('all', 'todos los datos');
+        } else if (usersState.data === null) {
+            content = '<div class="jb-users-empty">Cargando datos...</div>';
+        } else {
+            var rows = [];
+            var data = usersState.data || [];
+            if (tab === 'annotations') {
+                actions = userActionButton('annotations', 'anotaciones');
+                rows = data.map(function (item) {
+                    var deleted = pick(item, 'deletedAt', 'DeletedAt');
+                    var text = pick(item, 'selectedText', 'SelectedText') || pick(item, 'note', 'Note') || '';
+                    var position = pick(item, 'cfiStart', 'CfiStart') || String(pick(item, 'page', 'Page') || '');
+                    return [
+                        pick(item, 'kind', 'Kind') || '',
+                        pick(item, 'itemId', 'ItemId') || '',
+                        { html: escapeHtml(text), wrap: true },
+                        { html: '<code>' + escapeHtml(position) + '</code>', wrap: true },
+                        formatDate(pick(item, 'updatedAt', 'UpdatedAt')),
+                        deleted ? 'Eliminada' : 'Activa'
+                    ];
+                });
+                content = renderUserTable(['Tipo', 'Libro', 'Texto / nota', 'Posición', 'Actualizado', 'Estado'], rows);
+            } else if (tab === 'progress') {
+                actions = userActionButton('progress', 'progreso');
+                rows = data.map(function (item) {
+                    var pct = Number(pick(item, 'percentage', 'Percentage') || 0);
+                    return [
+                        pick(item, 'itemId', 'ItemId') || '',
+                        pct.toFixed(1) + ' %',
+                        pick(item, 'isFinished', 'IsFinished') === true ? 'Sí' : 'No',
+                        { html: escapeHtml(pick(item, 'chapterTitle', 'ChapterTitle') || '—'), wrap: true },
+                        pick(item, 'deviceId', 'DeviceId') || '',
+                        formatDate(pick(item, 'lastReadAt', 'LastReadAt')),
+                        pick(item, 'revision', 'Revision') || 0
+                    ];
+                });
+                content = renderUserTable(['Libro', 'Progreso', 'Terminado', 'Capítulo', 'Dispositivo', 'Última lectura', 'Rev.'], rows);
+            } else if (tab === 'sessions') {
+                actions = userActionButton('sessions', 'sesiones');
+                rows = data.map(function (item) {
+                    return [
+                        formatDate(pick(item, 'startedAt', 'StartedAt')),
+                        formatDate(pick(item, 'endedAt', 'EndedAt')),
+                        formatDuration(pick(item, 'durationSeconds', 'DurationSeconds')),
+                        pick(item, 'itemId', 'ItemId') || '',
+                        pick(item, 'deviceId', 'DeviceId') || '',
+                        pick(item, 'status', 'Status') || ''
+                    ];
+                });
+                content = renderUserTable(['Inicio', 'Fin', 'Duración', 'Libro', 'Dispositivo', 'Estado'], rows);
+            } else if (tab === 'favorites') {
+                actions = userActionButton('favorites', 'favoritos');
+                rows = data.map(function (item) {
+                    return [
+                        pick(item, 'itemId', 'ItemId') || '',
+                        pick(item, 'isFavorite', 'IsFavorite') === true ? 'Sí' : 'No',
+                        formatDate(pick(item, 'updatedAt', 'UpdatedAt')),
+                        pick(item, 'deviceId', 'DeviceId') || '',
+                        pick(item, 'revision', 'Revision') || 0
+                    ];
+                });
+                content = renderUserTable(['Libro', 'Favorito', 'Actualizado', 'Dispositivo', 'Rev.'], rows);
+            } else {
+                var filtered = data;
+                if (tab === 'achievements') {
+                    actions = userActionButton('achievements', 'logros');
+                    filtered = data.filter(function (item) { return pick(item, 'kind', 'Kind') === 'achievements'; });
+                } else if (tab === 'ratings') {
+                    actions = userActionButton('ratings', 'valoraciones');
+                    filtered = data.filter(function (item) { return pick(item, 'kind', 'Kind') === 'ratings'; });
+                } else {
+                    actions = userActionButton('blobs', 'todos los blobs');
+                }
+                rows = filtered.map(function (item) {
+                    var kind = String(pick(item, 'kind', 'Kind') || 'item');
+                    var kindClass = kind === 'achievements' ? 'is-achievements' : (kind === 'ratings' ? 'is-ratings' : (kind === 'settings' ? 'is-settings' : ''));
+                    var payload = JSON.stringify(pick(item, 'data', 'Data'));
+                    if (payload && payload.length > 220) payload = payload.substring(0, 220) + '…';
+                    var itemId = String(pick(item, 'itemId', 'ItemId') || '');
+                    return [
+                        { html: '<span class="jb-tag ' + kindClass + '">' + escapeHtml(kind) + '</span>' },
+                        { html: '<code>' + escapeHtml(itemId) + '</code>', wrap: true },
+                        { html: '<div class="jb-user-blob-preview">' + escapeHtml(payload) + '</div>', wrap: true },
+                        formatDate(pick(item, 'updatedAt', 'UpdatedAt')),
+                        pick(item, 'revision', 'Revision') || 0,
+                        { html: userActionButton('blobs', 'blob', itemId) }
+                    ];
+                });
+                content = renderUserTable(['Tipo', 'Item', 'Datos', 'Actualizado', 'Rev.', 'Acción'], rows);
+            }
+        }
+
+        container.innerHTML =
+            '<div class="jb-user-head"><div><h3>' + escapeHtml(userName) + '</h3><span class="jb-user-id">' + escapeHtml(userId) + '</span></div>' +
+            '<div class="jb-user-actions">' + actions + '</div></div>' +
+            '<div class="jb-user-counts">' + countCards + '</div>' +
+            '<div class="jb-user-tabs" role="tablist">' + tabsHtml + '</div>' +
+            '<div class="jb-user-tab-content">' + content + '</div>';
+    }
+
+    async function deleteUserModule(module, label, itemId) {
+        var userId = usersState.selectedId;
+        if (!userId) return;
+        var confirmed = await confirmAction({
+            title: 'Borrar ' + label,
+            message: 'Se borrarán ' + label + ' del usuario seleccionado. Esta acción no se puede deshacer y los clientes con datos locales podrían volver a sincronizarlos.',
+            confirmLabel: 'Borrar',
+            danger: true
+        });
+        if (!confirmed) return;
+        try {
+            var url = userApiUrl(userId, module);
+            if (itemId) url += '?itemId=' + encodeURIComponent(itemId);
+            var result = await apiAjax({ type: 'DELETE', url: url, dataType: 'json' });
+            showNotice('success', 'Datos borrados: ' + (pick(result, 'deletedCount', 'DeletedCount') || 0) + ' registros.');
+            await loadUsers();
+            if (usersState.selectedId === userId) {
+                await loadUserSummary(userId);
+                if (usersState.tab !== 'summary') await loadUserTab(usersState.tab);
+            }
+        } catch (error) {
+            showNotice('error', 'No se pudieron borrar los datos: ' + formatError(error));
+        }
     }
 
     function syncFrameHeight() {
@@ -2860,6 +3501,36 @@
         if (backupBtn) backupBtn.addEventListener('click', downloadBackup);
         var restoreBtn = $('jbRestore');
         if (restoreBtn) restoreBtn.addEventListener('click', restoreBackup);
+
+        var usersRefresh = $('jbUsersRefresh');
+        if (usersRefresh) usersRefresh.addEventListener('click', function () { loadUsers(); });
+        var usersSearch = $('jbUsersSearch');
+        if (usersSearch) usersSearch.addEventListener('input', renderUsersList);
+        var usersList = $('jbUsersList');
+        if (usersList) {
+            usersList.addEventListener('click', function (event) {
+                var row = event.target.closest ? event.target.closest('[data-user-id]') : null;
+                if (row) selectUser(row.getAttribute('data-user-id'));
+            });
+        }
+        var userDetail = $('jbUserDetail');
+        if (userDetail) {
+            userDetail.addEventListener('click', function (event) {
+                var tabButton = event.target.closest ? event.target.closest('[data-user-tab]') : null;
+                if (tabButton) {
+                    loadUserTab(tabButton.getAttribute('data-user-tab'));
+                    return;
+                }
+                var actionButton = event.target.closest ? event.target.closest('[data-user-action="delete"]') : null;
+                if (actionButton) {
+                    deleteUserModule(
+                        actionButton.getAttribute('data-module'),
+                        actionButton.getAttribute('data-label') || 'datos',
+                        actionButton.getAttribute('data-item-id')
+                    );
+                }
+            });
+        }
 
         var fileInput = $('jbRestoreFile');
         if (fileInput) fileInput.addEventListener('change', function () {
@@ -2947,6 +3618,7 @@
         bindEvents();
         updateRestoreSelection();
         loadStatus();
+        loadUsers();
     }
 
     if (document.readyState === 'loading') {
