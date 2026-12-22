@@ -38,6 +38,8 @@ public sealed class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<PluginConfigurationStore>();
         serviceCollection.AddSingleton<IAdminStore>(provider =>
             provider.GetRequiredService<SqliteAnnotationStore>());
+        serviceCollection.AddSingleton<ISyncStateStore>(provider =>
+            provider.GetRequiredService<SqliteAnnotationStore>());
         serviceCollection.AddSingleton<ReadingSessionTimeoutProvider>();
         serviceCollection.AddSingleton<ReadingStatisticsService>();
         serviceCollection.AddSingleton<CloseInactiveReadingSessionsTask>();

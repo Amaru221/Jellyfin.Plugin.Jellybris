@@ -109,10 +109,19 @@ public sealed class AdminUsersControllerTests
         Assert.Single(blobs);
         Assert.Equal(BlobsController.RatingsGlobalItemId.ToString("D"), blobs[0].ItemId);
 
+        var stateBeforeAll = await fixture.Store.GetSyncStateAsync(UserA);
+        Assert.Equal(0, stateBeforeAll.DataEpoch);
+        Assert.Null(stateBeforeAll.WipedAt);
+
         var allDelete = AssertOk(await controller.DeleteUserData(
             UserA.ToString("D"),
             "all"));
         Assert.True(allDelete.DeletedCount >= 5);
+        var stateAfterAll = await fixture.Store.GetSyncStateAsync(UserA);
+        Assert.Equal(1, stateAfterAll.DataEpoch);
+        Assert.NotNull(stateAfterAll.WipedAt);
+        var stateB = await fixture.Store.GetSyncStateAsync(UserB);
+        Assert.Equal(0, stateB.DataEpoch);
         var countsA = await fixture.Store.GetUserDataCountsAsync(UserA);
         Assert.Equal(0, countsA.AnnotationsCount);
         Assert.Equal(0, countsA.ReadingProgressCount);

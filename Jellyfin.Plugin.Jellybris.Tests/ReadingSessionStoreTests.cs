@@ -29,7 +29,7 @@ public sealed class ReadingSessionStoreTests
         {
             versionCommand.CommandText = "PRAGMA user_version;";
             Assert.Equal(SqliteAnnotationStore.CurrentSchemaVersion, Convert.ToInt32(await versionCommand.ExecuteScalarAsync()));
-            Assert.Equal(5, SqliteAnnotationStore.CurrentSchemaVersion);
+            Assert.Equal(6, SqliteAnnotationStore.CurrentSchemaVersion);
         }
 
         await using (var indexCommand = connection.CreateCommand())

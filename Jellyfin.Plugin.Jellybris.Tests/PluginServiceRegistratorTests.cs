@@ -53,6 +53,8 @@ public sealed class PluginServiceRegistratorTests
         Assert.Equal(ServiceLifetime.Singleton, blobDescriptor.Lifetime);
         var adminDescriptor = Assert.Single(services, d => d.ServiceType == typeof(IAdminStore));
         Assert.Equal(ServiceLifetime.Singleton, adminDescriptor.Lifetime);
+        var syncStateDescriptor = Assert.Single(services, d => d.ServiceType == typeof(ISyncStateStore));
+        Assert.Equal(ServiceLifetime.Singleton, syncStateDescriptor.Lifetime);
         var configurationDescriptor = Assert.Single(
             services,
             d => d.ServiceType == typeof(PluginConfigurationStore));
@@ -78,11 +80,14 @@ public sealed class PluginServiceRegistratorTests
             provider.GetRequiredService<IClientDataBlobStore>());
         var adminStore = Assert.IsType<SqliteAnnotationStore>(
             provider.GetRequiredService<IAdminStore>());
+        var syncStateStore = Assert.IsType<SqliteAnnotationStore>(
+            provider.GetRequiredService<ISyncStateStore>());
         var sessionStore = Assert.IsType<SqliteAnnotationStore>(
             provider.GetRequiredService<IReadingSessionStore>());
         Assert.Same(store, progressStore);
         Assert.Same(store, blobStore);
         Assert.Same(store, adminStore);
+        Assert.Same(store, syncStateStore);
         Assert.Same(store, sessionStore);
         var task = Assert.IsType<CloseInactiveReadingSessionsTask>(
             provider.GetRequiredService<IScheduledTask>());

@@ -398,3 +398,19 @@ public sealed class AdminUserDeleteResultDto
     /// <summary>Gets or sets the number of deleted rows.</summary>
     public int DeletedCount { get; set; }
 }
+
+/// <summary>
+/// Per-user synchronization reset marker exposed to clients so they can detect
+/// that an administrator wiped the server data and offer to clear local data.
+/// </summary>
+public sealed class UserSyncStateDto
+{
+    /// <summary>Gets or sets the Jellyfin user identifier.</summary>
+    public Guid UserId { get; set; }
+
+    /// <summary>Gets or sets the monotonically increasing data epoch.</summary>
+    public int DataEpoch { get; set; }
+
+    /// <summary>Gets or sets when the last full wipe happened (UTC), if any.</summary>
+    public DateTime? WipedAt { get; set; }
+}

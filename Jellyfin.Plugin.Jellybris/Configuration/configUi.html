@@ -3314,7 +3314,7 @@
                 return '<div class="jb-user-count"><strong>' + escapeHtml(pair[1]) + '</strong><span>' + escapeHtml(pair[0]) + '</span></div>';
             }).join('');
             content = '<div class="jb-user-stats-grid">' + statCards + '</div>' +
-                '<p class="jb-field-hint">Los clientes con datos locales pendientes podrían volver a sincronizar algún dato después de borrarlo en el servidor.</p>';
+                '<p class="jb-field-hint">Al borrar todos los datos se incrementa el epoch de sincronización: los clientes verán un aviso en la próxima sincronización para borrar también sus datos locales. Los clientes con datos locales pendientes podrían volver a sincronizar algún dato si eligen mantenerlos.</p>';
             actions = userActionButton('all', 'todos los datos');
         } else if (usersState.data === null) {
             content = '<div class="jb-users-empty">Cargando datos...</div>';
@@ -3420,7 +3420,7 @@
         if (!userId) return;
         var confirmed = await confirmAction({
             title: 'Borrar ' + label,
-            message: 'Se borrarán ' + label + ' del usuario seleccionado. Esta acción no se puede deshacer y los clientes con datos locales podrían volver a sincronizarlos.',
+            message: 'Se borrarán ' + label + ' del usuario seleccionado. Esta acción no se puede deshacer. Si borras todos los datos, los dispositivos recibirán un aviso en la próxima sincronización para borrar también los suyos.',
             confirmLabel: 'Borrar',
             danger: true
         });

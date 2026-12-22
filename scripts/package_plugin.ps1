@@ -78,7 +78,7 @@ $zipFileName = Split-Path $zipPath -Leaf
 
 $md5 = (Get-FileHash -Path $zipPath -Algorithm MD5).Hash.ToLowerInvariant()
 $timestamp = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
-$changelog = "Release $version del plugin Jellybris: nueva seccion Usuarios y datos en el panel de administracion para listar usuarios de Jellyfin y de la base del plugin, consultar por usuario sus anotaciones, progreso, logros, valoraciones, sesiones, favoritos, blobs y estadisticas de lectura, y borrar por modulo, item o todos sus datos con confirmacion; API /Jellybris/Admin/Users y /Jellybris/Admin/Users/{userId}/... solo para administradores; mantiene el panel redisenado, configuracion persistente, backup/restore y toda la sincronizacion de anotaciones, progreso, favoritos, blobs, sesiones y estadisticas."
+$changelog = "Release $version del plugin Jellybris: nuevo epoch de sincronizacion por usuario (tabla SyncState, esquema SQLite v6) que se incrementa al borrar todos los datos de un usuario desde el panel; endpoint autenticado GET /Jellybris/SyncState para que los clientes detecten el borrado y ofrezcan limpiar sus datos locales; mantiene la seccion Usuarios y datos, el panel redisenado, configuracion persistente, backup/restore y toda la sincronizacion de anotaciones, progreso, favoritos, blobs, sesiones y estadisticas."
 
 $newVersion = [ordered]@{
     version    = $version

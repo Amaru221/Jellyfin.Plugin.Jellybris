@@ -15,14 +15,16 @@ public sealed class SqliteAnnotationStore :
     IClientDataBlobStore,
     IReadingSessionStore,
     IFavoriteStore,
-    IAdminStore
+    IAdminStore,
+    ISyncStateStore
 {
     /// <summary>
     /// Current schema version stored in SQLite's <c>user_version</c> pragma.
     /// Version 1: Annotations; version 2: ReadingProgress; version 3:
-    /// ClientDataBlobs; version 4: ReadingSessions; version 5: Favorites.
+    /// ClientDataBlobs; version 4: ReadingSessions; version 5: Favorites;
+    /// version 6: SyncState.
     /// </summary>
-    public const int CurrentSchemaVersion = 5;
+    public const int CurrentSchemaVersion = 6;
 
     private const string SelectColumns = """
         Id, UserId, ItemId, Kind, Format, CfiStart, CfiEnd, Page,
@@ -170,6 +172,13 @@ public sealed class SqliteAnnotationStore :
 
         CREATE INDEX IF NOT EXISTS IX_Favorites_UpdatedAt
             ON Favorites (UpdatedAt);
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS SyncState (
+            UserId TEXT NOT NULL PRIMARY KEY,
+            DataEpoch INTEGER NOT NULL DEFAULT 0,
+            WipedAt TEXT NULL
+        );
         """
     ];
 
@@ -1401,8 +1410,62 @@ public sealed class SqliteAnnotationStore :
             total += await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
 
+        if (normalized == "all")
+        {
+            await using var bump = connection.CreateCommand();
+            bump.Transaction = transaction;
+            bump.CommandText = """
+                INSERT INTO SyncState (UserId, DataEpoch, WipedAt)
+                VALUES (@UserId, 1, @WipedAt)
+                ON CONFLICT(UserId) DO UPDATE SET
+                    DataEpoch = DataEpoch + 1,
+                    WipedAt = excluded.WipedAt;
+                """;
+            bump.Parameters.AddWithValue("@UserId", userId.ToString("D"));
+            bump.Parameters.AddWithValue("@WipedAt", _clock().ToUniversalTime().ToString("O", CultureInfo.InvariantCulture));
+            await bump.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         return total;
+    }
+
+    /// <inheritdoc />
+    public async Task<UserSyncStateDto> GetSyncStateAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default)
+    {
+        await InitializeAsync(cancellationToken).ConfigureAwait(false);
+        await using var connection = await OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT DataEpoch, WipedAt FROM SyncState WHERE UserId = @UserId;";
+        command.Parameters.AddWithValue("@UserId", userId.ToString("D"));
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            return new UserSyncStateDto { UserId = userId };
+        }
+
+        DateTime? wipedAt = null;
+        if (!reader.IsDBNull(1))
+        {
+            var raw = reader.GetString(1);
+            if (DateTime.TryParse(
+                    raw,
+                    CultureInfo.InvariantCulture,
+                    DateTimeStyles.RoundtripKind,
+                    out var parsed))
+            {
+                wipedAt = parsed.ToUniversalTime();
+            }
+        }
+
+        return new UserSyncStateDto
+        {
+            UserId = userId,
+            DataEpoch = reader.GetInt32(0),
+            WipedAt = wipedAt
+        };
     }
 
     private static async Task<AdminUserCountsDto> ReadUserCountsAsync(

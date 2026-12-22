@@ -8,6 +8,14 @@
     "category":  "General",
     "versions":  [
                      {
+                         "version":  "0.2.8.0",
+                         "changelog":  "Release 0.2.8.0 del plugin Jellybris: nuevo epoch de sincronizacion por usuario (tabla SyncState, esquema SQLite v6) que se incrementa al borrar todos los datos de un usuario desde el panel; endpoint autenticado GET /Jellybris/SyncState para que los clientes detecten el borrado y ofrezcan limpiar sus datos locales; mantiene la seccion Usuarios y datos, el panel redisenado, configuracion persistente, backup/restore y toda la sincronizacion de anotaciones, progreso, favoritos, blobs, sesiones y estadisticas.",
+                         "targetAbi":  "12.0.0.0",
+                         "sourceUrl":  "https://github.com/Amaru221/Jellyfin.Plugin.Jellybris/releases/download/v0.2.8.0/Jellyfin.Plugin.Jellybris-0.2.8.0.zip",
+                         "checksum":  "9d204ee92bac777a634e087020ee05b0",
+                         "timestamp":  "2026-12-22T12:23:55Z"
+                     },
+                     {
                          "version":  "0.2.7.0",
                          "changelog":  "Release 0.2.7.0 del plugin Jellybris: nueva seccion Usuarios y datos en el panel de administracion para listar usuarios de Jellyfin y de la base del plugin, consultar por usuario sus anotaciones, progreso, logros, valoraciones, sesiones, favoritos, blobs y estadisticas de lectura, y borrar por modulo, item o todos sus datos con confirmacion; API /Jellybris/Admin/Users y /Jellybris/Admin/Users/{userId}/... solo para administradores; mantiene el panel redisenado, configuracion persistente, backup/restore y toda la sincronizacion de anotaciones, progreso, favoritos, blobs, sesiones y estadisticas.",
                          "targetAbi":  "12.0.0.0",
